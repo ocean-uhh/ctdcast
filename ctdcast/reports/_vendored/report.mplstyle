@@ -14,6 +14,11 @@ legend.fontsize: 9
 lines.linewidth : 1
 lines.linestyle: -
 lines.markersize : 10
+# Line ends stop at the data and corners are sharp, as in GMT.
+lines.solid_capstyle : butt
+lines.solid_joinstyle : miter
+lines.dash_capstyle : butt
+lines.dash_joinstyle : miter
 xtick.labelsize : 10
 xtick.alignment: center
 ytick.labelsize : 10
