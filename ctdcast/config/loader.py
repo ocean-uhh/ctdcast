@@ -137,6 +137,92 @@ def load_config(path: Path | str) -> dict[str, Any]:
     return data
 
 
+def load_cruise_config(
+    path: Path | str, paths_file: Path | str | None = None
+) -> dict[str, Any]:
+    """Read a cruise config, with every data path absolute, and a paths file if given.
+
+    A relative path in the config's ``data:`` block (the keys of
+    :data:`ctdcast.paths.DATA_KEYS` and the cast groupings file), ``output.dir`` or
+    ``cruise_info.institutions_file`` is relative to the config file's folder, and ``~`` is
+    expanded. A paths file (:class:`ctdcast.paths.Paths`) supplies the paths the config leaves
+    out, under the config's own key names, so every command reads one ``data:`` mapping
+    whichever file a path came from. Symlinks are kept, not followed, in both files.
+
+    Parameters
+    ----------
+    path : path-like
+        The cruise config.
+    paths_file : path-like, optional
+        The paths file.
+
+    Returns
+    -------
+    dict
+        The config, with those paths absolute (as strings).
+
+    Raises
+    ------
+    ConfigError
+        As :func:`load_config` and :meth:`ctdcast.paths.Paths.from_file`, or when the config
+        names a path, even an empty one, that the paths file also gives.
+    FileNotFoundError
+        When either file does not exist.
+    """
+    from ctdcast.paths import CONFIG_FILE_KEYS, DATA_KEYS, Paths, absolute, resolve_path
+
+    cfg_path = absolute(path)
+    cfg = copy.deepcopy(load_config(cfg_path))
+    base = cfg_path.parent
+    for name in ("data", "output", "cruise_info"):
+        if cfg.get(name) is not None and not isinstance(cfg[name], dict):
+            msg = f"{cfg_path}: {name}: must be a block of keys, not {cfg[name]!r}."
+            raise ConfigError(msg)
+    blocks = {
+        name: dict(cfg.get(name) or {}) for name in ("data", "output", "cruise_info")
+    }
+
+    def _resolve(block: str, key: str) -> None:
+        if key in blocks[block]:
+            resolved = resolve_path(blocks[block][key], base)
+            blocks[block][key] = None if resolved is None else str(resolved)
+
+    for key in DATA_KEYS:
+        block, name = _place(key.config_key)
+        for spelled in (name, *key.aliases):
+            _resolve(block, spelled)
+    for name in CONFIG_FILE_KEYS:
+        _resolve("data", name)
+    _resolve("cruise_info", "institutions_file")
+
+    if paths_file is not None:
+        given = Paths.from_file(paths_file).given()
+        for key in DATA_KEYS:
+            if key.paths_key not in given:
+                continue
+            block, name = _place(key.config_key)
+            clash = [k for k in (name, *key.aliases) if k in blocks[block]]
+            if clash:
+                msg = (
+                    f"{key.paths_key} is in the paths file {paths_file} and "
+                    f"{block}.{clash[0]} in the config {cfg_path}; give it in one place "
+                    f"(the paths file)."
+                )
+                raise ConfigError(msg)
+            blocks[block][name] = str(given[key.paths_key])
+
+    for name, block in blocks.items():
+        if block or name in cfg:
+            cfg[name] = block
+    return cfg
+
+
+def _place(config_key: str) -> tuple[str, str]:
+    """Return the block and key a config key is written at (``output.dir`` -> output, dir)."""
+    block, _, name = config_key.rpartition(".")
+    return block or "data", name
+
+
 def warn_section_yaml_deprecated() -> None:
     """Warn that ``section_yaml`` is deprecated in favour of ``groupings_yaml``.
 

@@ -233,6 +233,9 @@ def report(
     # value (and a fixed stamp, for the reproducible demo, is honoured everywhere).
     generated_at = report_generated_at(generated_at)
 
+    from ctdcast.paths import require_output_folder
+
+    require_output_folder(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # The "Data inventory:" strip pills (one per compiled product present) are

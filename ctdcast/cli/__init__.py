@@ -66,12 +66,14 @@ def main() -> None:
     _fit.build_parser(subparsers)
     _list.build_parser(subparsers)
 
-    args = parser.parse_args()
+    from ctdcast.cli._paths import move_paths_file
+
+    args = parser.parse_args(move_paths_file(sys.argv[1:]))
     from ctdcast.config.loader import ConfigError
 
     try:
         sys.exit(args.func(args))
-    except ConfigError as exc:
+    except (ConfigError, FileNotFoundError) as exc:
         # A config that cannot be used as written: say where and why, without a traceback.
         print(f"Config error: {exc}", file=sys.stderr)
         sys.exit(1)

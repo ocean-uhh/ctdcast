@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from ctdcast.cli._deprecate import DeprecatedAlias, warn_deprecated
+from ctdcast.cli._paths import add_paths_argument
 from ctdcast.cli.process import _STAGE_METAVAR, _stage_token
 from ctdcast.config.layout import processing_view
 
@@ -52,6 +53,8 @@ Examples:
         parser = argparse.ArgumentParser(prog="ctdcast run", **kwargs)
 
     parser.add_argument("config", type=Path, help="Path to config YAML file.")
+
+    add_paths_argument(parser)
 
     parser.add_argument(
         "--stage",
@@ -146,13 +149,13 @@ def run(args: argparse.Namespace) -> int:
     # stage ingests/compiles both when both are configured, so there is no
     # separate LADCP step here.
 
-    from ctdcast.config.loader import load_config
+    from ctdcast.config.loader import load_cruise_config
     from ctdcast.config.parameters import CAST_TAG_WIDTH
     from ctdcast.config.sensors import SensorOverrides
     from ctdcast.processors import process as _process
     from ctdcast.processors import stages_for
 
-    _cfg = load_config(cfg_path)
+    _cfg = load_cruise_config(cfg_path, getattr(args, "paths", None))
     _data = _cfg.get("data") or {}
     try:
         _processing = processing_view(_cfg)
@@ -208,6 +211,7 @@ def run(args: argparse.Namespace) -> int:
 
     report_ns = argparse.Namespace(
         config=cfg_path,
+        paths=getattr(args, "paths", None),
         casts=False,
         sections=False,
         timeseries=False,

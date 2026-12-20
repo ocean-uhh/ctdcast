@@ -429,6 +429,9 @@ Writers
 Configuration
 -------------
 
+.. automodule:: ctdcast.paths
+   :members:
+
 .. automodule:: ctdcast.config.loader
    :members:
 

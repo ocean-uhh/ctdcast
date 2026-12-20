@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ctdcast.config.loader import load_config
+from ctdcast.config.loader import load_cruise_config
 
 _CHOICES = ("institutions", "platforms", "roles")
 
@@ -104,7 +104,7 @@ def _load_cruise_info(config: Path | None) -> dict[str, Any] | None:
         print(f"Config file not found: {config}", file=sys.stderr)
         return None
 
-    cfg = load_config(config)
+    cfg = load_cruise_config(config)
     return cfg.get("cruise_info") or {}
 
 

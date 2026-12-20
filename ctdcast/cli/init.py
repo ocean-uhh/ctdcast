@@ -436,7 +436,7 @@ def _run_auto_section(args: argparse.Namespace) -> int:
     ``profiles_nc`` overrides it -- and does not modify the config file.  All
     detection parameters come from CLI flags.
     """
-    from ctdcast.config.loader import groupings_path, load_config
+    from ctdcast.config.loader import groupings_path, load_cruise_config
     from ctdcast.processors import StagePaths
 
     config_path = Path(args.dest)
@@ -446,7 +446,7 @@ def _run_auto_section(args: argparse.Namespace) -> int:
         print(f"ERROR: config file not found: {config_path}", file=sys.stderr)
         return 1
 
-    cfg = load_config(config_path)
+    cfg = load_cruise_config(config_path)
 
     data_cfg: dict = cfg.get("data") or {}
     profiles_path = StagePaths.from_config(data_cfg).profiles_path

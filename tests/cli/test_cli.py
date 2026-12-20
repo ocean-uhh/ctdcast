@@ -388,15 +388,22 @@ class TestValidate:
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 0
 
-    def test_missing_nc_dir_returns_error(self, tmp_path):
-        # A missing root whose PARENT is also missing is a wrong path or an
-        # unmounted drive → error.  (A missing root whose parent exists is only a
-        # warning: the root is where stage 1 writes, so it may not exist yet.)
+    def test_missing_root_on_an_unmounted_drive_returns_error(self, tmp_path):
+        # Nothing on the root's path exists below a mount folder (or the filesystem
+        # root): a drive that is not mounted, or a mistyped one → error.
         cfg_path = self._write_cfg(
-            tmp_path, data={"nc_dir": str(tmp_path / "no" / "such" / "root")}
+            tmp_path, data={"nc_dir": "/Volumes/ctdcast-no-such-drive/CTD/ctdcast"}
         )
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 1
+
+    def test_missing_root_several_levels_deep_is_a_warning(self, tmp_path, capsys):
+        # A fresh output tree: the root and its parents are created on the first run.
+        root = tmp_path / "no" / "such" / "root"
+        cfg_path = self._write_cfg(tmp_path, data={"nc_dir": str(root)})
+        rc = _validate.run(_validate_ns(config=cfg_path))
+        assert rc == 0
+        assert "the first run creates 3 folder(s)" in capsys.readouterr().out
 
     def test_missing_nc_dir_key_returns_error(self, tmp_path):
         p = tmp_path / "config.yaml"

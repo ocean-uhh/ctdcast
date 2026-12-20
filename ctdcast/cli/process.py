@@ -7,8 +7,9 @@ import sys
 from pathlib import Path
 
 from ctdcast.cli._deprecate import DeprecatedAlias, warn_deprecated
+from ctdcast.cli._paths import add_paths_argument
 from ctdcast.config.layout import processing_view
-from ctdcast.config.loader import load_config
+from ctdcast.config.loader import load_cruise_config
 from ctdcast.config.parameters import CAST_TAG_WIDTH
 from ctdcast.config.sensors import SensorOverrides
 from ctdcast.processors import STAGES, StagePaths, resolve_stage, stages_for
@@ -83,6 +84,8 @@ Examples:
         parser = argparse.ArgumentParser(prog="ctdcast process", **kwargs)
 
     parser.add_argument("config", type=Path, help="Path to config YAML file.")
+
+    add_paths_argument(parser)
     parser.add_argument(
         "--stage",
         nargs="+",
@@ -203,7 +206,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"Config not found: {cfg_path}", file=sys.stderr)
         return 1
 
-    cfg = load_config(cfg_path)
+    cfg = load_cruise_config(cfg_path, getattr(args, "paths", None))
     data = cfg.get("data") or {}
     try:
         processing_cfg = processing_view(cfg)
