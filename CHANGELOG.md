@@ -36,7 +36,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `validate` lists the output folders a first run creates instead of failing; it and `process` stop when an output folder is on a drive that is not mounted.
+- `validate` lists the output folders a first run creates instead of failing; it, `process` and `report` stop when an output folder is on a drive that is not mounted.
 - `seabirdscientific` is a core dependency (#65).
 - A sensor role whose measured variable is absent links its raw signal instead of warning (#65).
 - Cast page: without LADCP, the CT/SA/σ₀ profile keeps the two-column layout at its slot width (#65).

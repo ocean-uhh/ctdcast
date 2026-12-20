@@ -498,6 +498,20 @@ def process(
         }
     )
 
+    # Every stage writes below these; refuse a drive that is not mounted before any
+    # writer creates a folder on the local disk in its place.
+    if not dry_run:
+        from ctdcast.paths import require_output_folder
+
+        for folder in (
+            paths.ctd_root,
+            paths.ladcp_root,
+            paths.profiles_override and paths.profiles_override.parent,
+            paths.ladcp_profiles_override and paths.ladcp_profiles_override.parent,
+        ):
+            if folder:
+                require_output_folder(folder)
+
     results = [
         s.run(paths, force=force, dry_run=dry_run, cast_tags=cast_tags, **kw)
         for s in stages_for(stage)

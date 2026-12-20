@@ -174,6 +174,10 @@ def load_cruise_config(
     cfg_path = absolute(path)
     cfg = copy.deepcopy(load_config(cfg_path))
     base = cfg_path.parent
+    for name in ("data", "output", "cruise_info"):
+        if cfg.get(name) is not None and not isinstance(cfg[name], dict):
+            msg = f"{cfg_path}: {name}: must be a block of keys, not {cfg[name]!r}."
+            raise ConfigError(msg)
     blocks = {
         name: dict(cfg.get(name) or {}) for name in ("data", "output", "cruise_info")
     }

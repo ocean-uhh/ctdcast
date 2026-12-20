@@ -177,10 +177,10 @@ the paths file and the config is an error naming both, even when the config's va
 
 An output folder (``proc_dir``, ``ladcp_proc_dir``, ``report_dir``) that does not exist yet is
 created by the first run; ``ctdcast validate`` lists the folders it will create, so a typo shows.
-When the nearest folder above it that exists is the filesystem root, a mount folder
+When the folder, or the nearest folder above it that exists, is the filesystem root, a mount folder
 (``/Volumes``, ``/media``, ``/mnt``, ``/run/media``, ``/media/<user>``) or an empty folder
 directly inside one that is not mounted (``/mnt/ship``), the drive is taken to be not mounted:
-``validate`` reports an error and ``process`` stops before writing anything.  Create the folder
+``validate`` reports an error, and ``process`` and ``report`` stop before writing anything.  Create the folder
 by hand if it is the right place.  Any other empty folder on the way is named in the warning.
 
 ``output`` block

@@ -51,7 +51,8 @@ def move_paths_file(argv: list[str]) -> list[str]:
     list of str
         The arguments with the first ``*.paths.yaml`` moved behind ``--paths``, for a command in :data:`PATHS_COMMANDS`; otherwise unchanged.
     """
-    if not argv or argv[0] not in PATHS_COMMANDS or "--paths" in argv:
+    given = any(a == "--paths" or a.startswith("--paths=") for a in argv)
+    if not argv or argv[0] not in PATHS_COMMANDS or given:
         return list(argv)
     for i, arg in enumerate(argv[1:], start=1):
         if arg.endswith(PATHS_FILE_SUFFIX):

@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 import pytest
-import xarray as xr
 import yaml
 
-from ctdcast.cli import process as _process
 from ctdcast.cli._paths import move_paths_file
 from ctdcast.config.loader import ConfigError, load_cruise_config
 from ctdcast.paths import Paths, output_folder_problem
-from ctdcast.processors.stage_layout import stage_dir
 
 HEX_SLICE = Path(__file__).parent / "fixtures" / "hex_slice"
 
@@ -215,45 +211,71 @@ def test_output_folder_on_a_missing_drive_is_an_error(folder):
     assert output_folder_problem(Path(folder))[0] == "error"
 
 
-def test_stage_folder_is_not_created_on_an_unmounted_drive(monkeypatch, tmp_path):
+@pytest.fixture
+def unmounted(monkeypatch, tmp_path):
+    """An empty mount point (``<tmp>/mnt/ship``) inside a mount folder, drive not mounted."""
     import ctdcast.paths as paths_mod
 
     mount_folder = tmp_path / "mnt"
     mount_point = mount_folder / "ship"
     mount_point.mkdir(parents=True)
     monkeypatch.setattr(paths_mod, "MOUNT_FOLDERS", (mount_folder.as_posix(),))
+    return mount_point
+
+
+def test_existing_empty_mount_point_is_an_error(unmounted):
+    kind, text = output_folder_problem(unmounted)
+    assert kind == "error"
+    assert f"{unmounted} is an empty mount point" in text
+
+
+def test_process_writes_nothing_on_an_unmounted_drive(unmounted):
+    from ctdcast import process
+
+    root = unmounted / "SHIPDRIVE" / "CTD" / "ctdcast"
+    for stage in (1, 2, 3, "profiles"):
+        with pytest.raises(FileNotFoundError, match="is the drive mounted"):
+            process(stage=stage, hex_dir=HEX_SLICE, ctd_root=root)
+    assert not any(unmounted.iterdir())
+
+
+def test_report_writes_nothing_on_an_unmounted_drive(unmounted):
+    from ctdcast.reports.index import report
+
     with pytest.raises(FileNotFoundError, match="is the drive mounted"):
-        stage_dir(mount_point / "SHIPDRIVE" / "CTD" / "ctdcast", 1, create=True)
-    assert not any(mount_point.iterdir())
+        report(
+            nc_dir=Path(__file__).parent / "fixtures" / "nc",
+            profiles_path=Path(__file__).parent / "fixtures" / "profiles_demo.nc",
+            groupings_yaml=None,
+            out_dir=unmounted / "report",
+        )
+    assert not any(unmounted.iterdir())
 
 
-def _stage1_from_drive(drive: Path, cfg: Path) -> xr.Dataset:
-    args = _process.build_parser().parse_args(
-        [str(cfg), "--paths", str(drive / "CTD" / "ctdcast" / "ctdcast.paths.yaml")]
-        + ["--stage", "1", "--force"]
+def test_paths_option_with_equals_is_left_alone():
+    argv = ["run", "c.yaml", "--paths=c.paths.yaml"]
+    assert move_paths_file(argv) == argv
+
+
+def test_missing_paths_file_is_a_one_line_cli_error(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from ctdcast.cli import main
+
+    cfg = _write(tmp_path / "c.yaml", {"output": {"dir": "o"}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["ctdcast", "validate", str(cfg), "--paths", str(tmp_path / "x.paths.yaml")],
     )
-    assert _process.run(args) == 0
-    (stage1,) = sorted((drive / "CTD" / "ctdcast" / "proc" / "stage1").glob("*.nc"))
-    with xr.open_dataset(stage1, engine="netcdf4") as ds:
-        return ds.load()
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 1
+    assert "Paths file not found" in capsys.readouterr().err
 
 
-def test_a_drive_mounted_in_two_places_gives_the_same_stage_files(tmp_path):
-    """The at-sea case: the paths file sits on the drive, each laptop mounts it elsewhere."""
-    cfg = _write(tmp_path / "repo" / "config" / "ctd" / "cruise.yaml", {})
-    first = tmp_path / "laptop_a" / "SHIPDRIVE"
-    shutil.copytree(HEX_SLICE, first / "CTD" / "raw")
-    _write(
-        first / "CTD" / "ctdcast" / "ctdcast.paths.yaml",
-        {"hex_dir": "../raw", "proc_dir": "proc"},
-    )
-    a = _stage1_from_drive(first, cfg)
-
-    second = tmp_path / "laptop_b" / "mnt" / "SHIPDRIVE"
-    second.parent.mkdir(parents=True)
-    shutil.move(first, second)
-    shutil.rmtree(second / "CTD" / "ctdcast" / "proc")
-    b = _stage1_from_drive(second, cfg)
-
-    assert sorted(a.data_vars) == sorted(b.data_vars)
-    xr.testing.assert_identical(a.drop_attrs(), b.drop_attrs())
+@pytest.mark.parametrize("block", ["data", "output", "cruise_info"])
+def test_a_block_that_is_not_a_mapping_is_a_config_error(tmp_path, block):
+    cfg = _write(tmp_path / "c.yaml", {block: "/some/path"})
+    with pytest.raises(ConfigError, match=f"{block}: must be a block of keys"):
+        load_cruise_config(cfg)

@@ -221,7 +221,7 @@ def resolve_path(value: Any, base: Path) -> Path | None:  # noqa: ANN401  # a YA
 
 
 def output_folder_problem(folder: Path) -> tuple[str, str]:
-    """Say whether ctdcast may create the output folder *folder*, and what it would create.
+    """Say whether ctdcast may write into the output folder *folder*, and what it would create.
 
     Parameters
     ----------
@@ -231,40 +231,34 @@ def output_folder_problem(folder: Path) -> tuple[str, str]:
     Returns
     -------
     tuple of (str, str)
-        ``("ok", "")`` when it exists; ``("create", text)`` naming the folders a run creates;
-        ``("error", text)`` when the nearest existing folder above it is the filesystem root,
-        a mount folder (:data:`MOUNT_FOLDERS`, ``/media/<user>``), or an empty folder
-        directly inside a mount folder that is not itself mounted (``/mnt/ship``): a drive
-        that is not mounted, where a run would otherwise write to the local disk. Any other
-        empty folder is noted in the ``"create"`` text.
+        ``("error", text)`` when *folder*, or the nearest existing folder above it, is the
+        filesystem root, a mount folder (:data:`MOUNT_FOLDERS`, ``/media/<user>``), or an
+        empty folder directly inside one that is not itself mounted (``/mnt/ship``): a drive
+        that is not mounted, where a run would otherwise write to the local disk.
+        Otherwise ``("ok", "")`` when it exists, or ``("create", text)`` naming the folders
+        a run creates (and any empty folder on the way).
     """
-    if folder.is_dir():
-        return "ok", ""
-    missing = [folder]
-    existing = folder.parent
+    missing: list[Path] = []
+    existing = folder
     while not existing.exists() and existing != existing.parent:
         missing.append(existing)
         existing = existing.parent
     missing.reverse()
-    text = existing.as_posix()
-    parent = existing.parent.as_posix()
     empty = existing.is_dir() and not any(existing.iterdir())
-    if existing == existing.parent:
-        why = "the filesystem root"
-    elif text in MOUNT_FOLDERS:
-        why = "a mount folder"
-    elif parent in ("/media", "/run/media"):
-        why = "a user's mount folder"
-    elif parent in MOUNT_FOLDERS and empty and not os.path.ismount(existing):
-        why = "an empty mount point"
-    else:
-        why = ""
+    why = _unmounted(existing, empty)
     if why:
+        where = (
+            f"{folder} is {why}"
+            if existing == folder
+            else f"{folder} does not exist, and the nearest folder above it that does, "
+            f"{existing}, is {why}"
+        )
         return "error", (
-            f"{folder} does not exist, and the nearest folder above it that does, {existing}, "
-            f"is {why}: is the drive mounted? Create the folder by hand if this is the "
+            f"{where}: is the drive mounted? Create the folder by hand if this is the "
             f"right place."
         )
+    if not missing:
+        return "ok", ""
     names = ", ".join(str(m) for m in missing)
     note = (
         f" ({existing} is empty: if a drive should be mounted there, it is not)"
@@ -272,3 +266,36 @@ def output_folder_problem(folder: Path) -> tuple[str, str]:
         else ""
     )
     return "create", f"the first run creates {len(missing)} folder(s): {names}{note}"
+
+
+def require_output_folder(folder: Path | str) -> None:
+    """Raise unless ctdcast may write into the output folder *folder*.
+
+    Parameters
+    ----------
+    folder : str or pathlib.Path
+        An output folder.
+
+    Raises
+    ------
+    FileNotFoundError
+        When :func:`output_folder_problem` reports an error: a drive that is not mounted.
+    """
+    kind, text = output_folder_problem(absolute(folder))
+    if kind == "error":
+        raise FileNotFoundError(text)
+
+
+def _unmounted(existing: Path, empty: bool) -> str:
+    """Return why *existing* looks like a drive that is not mounted, or ``""``."""
+    text = existing.as_posix()
+    parent = existing.parent.as_posix()
+    if existing == existing.parent:
+        return "the filesystem root"
+    if text in MOUNT_FOLDERS:
+        return "a mount folder"
+    if parent in ("/media", "/run/media"):
+        return "a user's mount folder"
+    if parent in MOUNT_FOLDERS and empty and not os.path.ismount(existing):
+        return "an empty mount point"
+    return ""
