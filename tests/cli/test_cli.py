@@ -124,7 +124,9 @@ class TestInit:
         parsed = yaml.safe_load((tmp_path / "config.yaml").read_text())
         assert isinstance(parsed, dict)
         assert "data" in parsed
-        assert "output" in parsed
+        assert "output" not in parsed
+        paths = yaml.safe_load((tmp_path / "config.paths.yaml").read_text())
+        assert set(paths) == {"proc_dir", "report_dir"}
 
     def test_fails_if_exists_without_force(self, tmp_path):
         _init.run(_init_ns(dest=tmp_path))

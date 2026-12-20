@@ -1,0 +1,8 @@
+# Paths for config_demo.yaml: where the demo's files are.  Relative to this file.
+ladcp_dir: tests/fixtures/ladcp
+proc_dir: tests/fixtures/nc
+report_dir: demo_report
+bathy_path: tests/fixtures/gebco_demo.nc   # committed subset covering the demo region
+# The demo compiles profiles.nc into a work folder, so the committed fixtures are never written:
+# run it with `ctdcast run config_demo.yaml --stage profiles` (see the config's header).
+profiles_path: demo_work/profiles_demo.nc

@@ -1,0 +1,181 @@
+"""How a cruise is set up with a paths file: ``ctdcast init`` and ``ctdcast paths``."""
+
+from __future__ import annotations
+
+import argparse
+import warnings
+from pathlib import Path
+
+import yaml
+
+from ctdcast.cli import init as _init
+from ctdcast.cli import paths as _paths_cmd
+from ctdcast.config.loader import load_cruise_config
+from ctdcast.paths import DATA_KEYS, Paths
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _write(path: Path, content: dict) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(content), encoding="utf-8")
+    return path
+
+
+def _paths_ns(
+    config: Path, out: Path | None = None, force: bool = False, block: bool = False
+) -> argparse.Namespace:
+    return argparse.Namespace(config=config, out=out, force=force, block=block)
+
+
+def test_init_writes_a_config_without_paths_and_a_paths_file(tmp_path):
+    ns = argparse.Namespace(
+        dest=tmp_path / "cruise.yaml",
+        sections=False,
+        force=False,
+        interactive=False,
+        auto_section=False,
+        dx_diameter=1.0,
+        dx_section=50.0,
+        max_turn_deg=45.0,
+        min_run_casts=4,
+        max_section_casts=25,
+    )
+    assert _init.run(ns) == 0
+    cfg = yaml.safe_load((tmp_path / "cruise.yaml").read_text())
+    assert _paths_cmd.config_paths(cfg) == ({}, [])
+    assert (tmp_path / "cruise.paths.yaml").is_file()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        loaded = load_cruise_config(tmp_path / "cruise.yaml")
+    assert Path(loaded["output"]["dir"]) == tmp_path / "outputs" / "ctd_report"
+
+
+def test_paths_file_beside_the_config_is_read_without_paths_flag(tmp_path):
+    _write(tmp_path / "msm142.yaml", {"cruise_info": {"name": "MSM142"}})
+    _write(tmp_path / "msm142.paths.yaml", {"proc_dir": "nc", "bathy_path": "gebco.nc"})
+    cfg = load_cruise_config(tmp_path / "msm142.yaml")
+    assert Path(cfg["data"]["ctd_root"]) == tmp_path / "nc"
+    assert Path(cfg["data"]["gebco_nc"]) == tmp_path / "gebco.nc"
+
+
+def test_paths_flag_wins_over_the_file_beside_the_config(tmp_path):
+    _write(tmp_path / "msm142.yaml", {})
+    _write(tmp_path / "msm142.paths.yaml", {"proc_dir": "beside"})
+    other = _write(tmp_path / "elsewhere" / "ship.paths.yaml", {"proc_dir": "nc"})
+    cfg = load_cruise_config(tmp_path / "msm142.yaml", other)
+    assert Path(cfg["data"]["ctd_root"]) == tmp_path / "elsewhere" / "nc"
+
+
+def test_paths_command_output_resolves_like_the_config(tmp_path, capsys):
+    data = {
+        "ctd_root": "nc",
+        "cnv_dir": "../raw/cnv",
+        "gebco_nc": "/abs/gebco.nc",
+        "groupings_yaml": "groups.yaml",
+    }
+    cfg_path = _write(
+        tmp_path / "repo" / "msm142.yaml", {"data": data, "output": {"dir": "rep"}}
+    )
+    old = load_cruise_config(cfg_path)
+    assert _paths_cmd.run(_paths_ns(cfg_path)) == 0
+    out, err = capsys.readouterr()
+    assert "groupings_yaml" not in out
+    assert "data.ctd_root" in err
+    assert "output.dir" in err
+
+    beside = tmp_path / "repo" / "msm142.paths.yaml"
+    beside.write_text(out, encoding="utf-8")
+    _write(cfg_path, {"data": {"groupings_yaml": "groups.yaml"}})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        new = load_cruise_config(cfg_path)
+    assert new["data"] == old["data"]
+    assert new["output"]["dir"] == old["output"]["dir"]
+    assert Paths.from_file(beside).proc_dir == tmp_path / "repo" / "nc"
+
+
+def test_paths_command_writes_file_and_refuses_to_overwrite(tmp_path):
+    cfg_path = _write(tmp_path / "c.yaml", {"data": {"ctd_root": "nc"}})
+    out = tmp_path / "c.paths.yaml"
+    assert _paths_cmd.run(_paths_ns(cfg_path, out)) == 0
+    assert yaml.safe_load(out.read_text()) == {"proc_dir": "nc"}
+    assert _paths_cmd.run(_paths_ns(cfg_path, out)) == 1
+    assert _paths_cmd.run(_paths_ns(cfg_path, out, force=True)) == 0
+
+
+def test_paths_command_on_a_config_without_paths(tmp_path, capsys):
+    cfg_path = _write(tmp_path / "c.yaml", {"cruise_info": {"name": "X"}})
+    assert _paths_cmd.run(_paths_ns(cfg_path)) == 0
+    assert "nothing to move" in capsys.readouterr().err
+    assert _paths_cmd.run(_paths_ns(tmp_path / "missing.yaml")) == 1
+
+
+def test_demo_config_holds_no_paths():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        cfg = load_cruise_config(REPO / "config_demo.yaml")
+    assert Path(cfg["data"]["ctd_root"]) == REPO / "tests" / "fixtures" / "nc"
+    assert {k.paths_key for k in DATA_KEYS} >= set(
+        yaml.safe_load((REPO / "config_demo.paths.yaml").read_text())
+    )
+
+
+def test_wizard_prefills_from_the_paths_file_and_writes_it_back(tmp_path, monkeypatch):
+    _write(
+        tmp_path / "c.yaml",
+        {"data": {"groupings_yaml": "g.yaml"}, "cruise_info": {"cruise": "MSM142"}},
+    )
+    given = {
+        "proc_dir": "nc",
+        "ladcp_dir": "ladcp",
+        "bathy_path": "/x/gebco.nc",
+        "report_dir": "rep",
+    }
+    _write(tmp_path / "c.paths.yaml", {"ctdcast": given})
+    (tmp_path / "nc").mkdir()
+    (tmp_path / "ladcp").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("builtins.input", lambda *_a, **_k: "")
+    ns = argparse.Namespace(
+        dest=Path("c.yaml"),
+        sections=False,
+        force=True,
+        interactive=True,
+        auto_section=False,
+        dx_diameter=1.0,
+        dx_section=50.0,
+        max_turn_deg=45.0,
+        min_run_casts=4,
+        max_section_casts=25,
+    )
+    assert _init.run(ns) == 0
+    written = yaml.safe_load((tmp_path / "c.paths.yaml").read_text())
+    assert written == {**given, "ladcp_proc_dir": "ladcp_nc"}
+    cfg = yaml.safe_load((tmp_path / "c.yaml").read_text())
+    assert "output" not in cfg
+    assert set(cfg["data"]) == {"groupings_yaml"}
+
+
+def test_paths_command_block_form_is_read_as_the_ctdcast_block(tmp_path, capsys):
+    cfg_path = _write(
+        tmp_path / "c.yaml", {"data": {"ctd_root": "nc", "gebco_nc": "g.nc"}}
+    )
+    assert _paths_cmd.run(_paths_ns(cfg_path, block=True)) == 0
+    out = capsys.readouterr().out
+    shared = tmp_path / "cruise.paths.yaml"
+    shared.write_text(out + "caldip:\n  raw_dir: caldip/raw\n", encoding="utf-8")
+    found = Paths.from_file(shared)
+    assert found.proc_dir == tmp_path / "nc"
+    assert found.bathy_path == tmp_path / "g.nc"
+
+
+def test_config_paths_are_still_read_without_a_warning(tmp_path):
+    cfg_path = _write(
+        tmp_path / "c.yaml", {"data": {"ctd_root": "nc"}, "output": {"dir": "rep"}}
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        cfg = load_cruise_config(cfg_path)
+    assert Path(cfg["data"]["ctd_root"]) == tmp_path / "nc"
+    assert Path(cfg["output"]["dir"]) == tmp_path / "rep"

@@ -8,34 +8,41 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ctdcast.paths import BLOCK as PATHS_BLOCK
+from ctdcast.paths import (
+    PATHS_FIELDS,
+    PATHS_FILE_SUFFIX,
+    paths_file_beside,
+    paths_text,
+)
+
+_PATHS_TEMPLATE = """\
+# ctdcast paths file: where the cruise's data are.  A relative path is relative to
+# this file, and ~ is expanded.  Names: *_dir is a folder, *_path a file.
+
+# Inputs ctdcast only reads: someone else fills these.
+# cnv_dir: /path/to/cnv              # calibrated CNV, one per cast
+# hex_dir: /path/to/raw              # raw .hex with .xmlcon, one per cast
+# ladcp_dir: /path/to/ladcp          # processed .mat, one per cast
+# ship_track_path: /path/to/ship_track.nc
+# bathy_path: /path/to/GEBCO_2025.nc
+
+# Folders ctdcast writes: stage1/ ... stage3/, products/ and profiles.nc go in
+# proc_dir, ladcp_profiles.nc in ladcp_proc_dir.  Created on the first run.
+proc_dir: /path/to/ctd_nc
+# ladcp_proc_dir: /path/to/ladcp_nc
+report_dir: outputs/ctd_report
+"""
+
 _CONFIG_TEMPLATE = """\
-# ctdcast configuration
+# ctdcast configuration: how to process and report a cruise.  Where the data are is
+# in the paths file beside it (<config name>.paths.yaml), which every command reads.
 # Run 'ctdcast validate config.yaml' to check all paths before the first run.
 
 data:
-  # Roots ctdcast owns.  Each holds stage1/ ... stage3/ (one file per cast per
-  # stage) and the compiled product at its top -- <ctd_root>/profiles.nc and
-  # <ladcp_root>/ladcp_profiles.nc -- so a product cannot drift away from the
-  # stage files it was compiled from.  Created for you.
-  ctd_root: /path/to/ctd_nc
-  # ladcp_root: /path/to/ladcp_nc
-
-  # Inputs ctdcast only reads: someone else fills these.
-  # cnv_dir: /path/to/cnv          # calibrated CNV, one per cast
-  # ladcp_dir: /path/to/ladcp      # processed .mat, one per cast
-
-  # Cast groupings: sections (vs distance) and timeseries (vs time).
-  groupings_yaml: /path/to/ctd_groupings.yaml
-
-  # Ship track netCDF for the Leaflet map background line.  Optional.
-  # ship_track: /path/to/ship_track.nc
-
-  # GEBCO bathymetry netCDF for map background.  Optional.
-  # gebco_nc: /path/to/GEBCO_2025.nc
-
-output:
-  # Root directory for all generated HTML files.
-  dir: outputs/ctd_report
+  # Cast groupings: sections (vs distance) and timeseries (vs time); relative to
+  # this file.
+  groupings_yaml: ctd_groupings.yaml
 
 # Which page types to generate on a plain 'ctdcast report' run.
 # CLI flags (--casts, --sections, etc.) override these at runtime.
@@ -405,9 +412,19 @@ def run(args: argparse.Namespace) -> int:
         )
         return 1
 
+    paths_path = config_path.with_name(f"{config_path.stem}{PATHS_FILE_SUFFIX}")
+    if paths_path.exists() and not args.force:
+        print(
+            f"ERROR: {paths_path} already exists. Use --force to overwrite.",
+            file=sys.stderr,
+        )
+        return 1
+
     config_path.parent.mkdir(parents=True, exist_ok=True)
     _write_file(config_path, _CONFIG_TEMPLATE)
     print(f"Written: {config_path}")
+    _write_file(paths_path, _PATHS_TEMPLATE)
+    print(f"Written: {paths_path}")
 
     if args.sections:
         sections_path = config_path.parent / "ctd_groupings.yaml"
@@ -930,12 +947,24 @@ def _run_interactive(args: argparse.Namespace) -> int:
             from ctdcast.config.loader import load_config as _load_config
 
             _cfg = _load_config(initial)
-            _d = _cfg.get("data", {}) or {}
+            _d = dict(_cfg.get("data", {}) or {})
+            _o = dict(_cfg.get("output", {}) or {})
+            # The paths file beside the config, as written, under the config's keys.
+            _beside = paths_file_beside(initial)
+            if _beside is not None:
+                _pf = _load_config(_beside) or {}
+                if PATHS_BLOCK in _pf:
+                    _pf = _pf[PATHS_BLOCK] or {}
+                for _k, _v in _pf.items():
+                    _target = PATHS_FIELDS.get(str(_k))
+                    if _target == "output.dir":
+                        _o.setdefault("dir", _v)
+                    elif _target:
+                        _d.setdefault(_target, _v)
             if not _d.get("groupings_yaml") and _d.get("section_yaml"):
                 from ctdcast.config.loader import warn_section_yaml_deprecated
 
                 warn_section_yaml_deprecated()
-            _o = _cfg.get("output", {}) or {}
             _ci = _cfg.get("cruise_info", {}) or {}
             _ex = {
                 # `ctd_root` first: that is what the wizard now writes.  `nc_dir`
@@ -979,7 +1008,7 @@ def _run_interactive(args: argparse.Namespace) -> int:
     # Asked in the order the data flows: what ctdcast reads, then what it writes.
     _section_header("Inputs — existing data ctdcast reads, and never writes")
     cnv_dir = _prompt(
-        "cnv_dir — calibrated CNV files, one per cast",
+        "cnv_dir — calibrated CNV files, one per cast (paths file)",
         default=_ex.get("cnv_dir", ""),
     )
     cnv_pattern = _prompt(
@@ -997,7 +1026,7 @@ def _run_interactive(args: argparse.Namespace) -> int:
             default=_ex.get("ladcp_pattern", "") or "*.mat",
         )
     gebco_nc = _prompt(
-        "gebco_nc — GEBCO bathymetry .nc",
+        "bathy_path — GEBCO bathymetry .nc (paths file)",
         default=_ex.get("gebco_nc", ""),
     )
     print(
@@ -1012,16 +1041,16 @@ def _run_interactive(args: argparse.Namespace) -> int:
 
     _section_header("Outputs — directories ctdcast creates and writes into")
     ctd_root = _prompt(
-        "ctd_root — the CTD root ctdcast owns"
+        "proc_dir — the CTD folder ctdcast writes"
         " (stage1/ … stage3/ and profiles.nc are created inside it)",
         default=_ex.get("ctd_root", ""),
         required=True,
     )
     if not ctd_root:
-        print("ERROR: ctd_root is required.", file=sys.stderr)
+        print("ERROR: proc_dir is required.", file=sys.stderr)
         return 1
     output_dir = (
-        _prompt("report dir", default=_ex.get("output_dir", "") or "outputs/ctd_report")
+        _prompt("report_dir", default=_ex.get("output_dir", "") or "outputs/ctd_report")
         or "outputs/ctd_report"
     )
 
@@ -1160,14 +1189,9 @@ def _run_interactive(args: argparse.Namespace) -> int:
     effective_groupings_yaml = groupings_yaml
 
     config_text = _build_config_text(
-        ctd_root=ctd_root,
-        cnv_dir=cnv_dir,
         cnv_pattern=cnv_pattern,
-        ladcp_dir=ladcp_dir,
         ladcp_pattern=ladcp_pattern,
-        gebco_nc=gebco_nc,
         groupings_yaml=effective_groupings_yaml,
-        output_dir=output_dir,
         cruise_name=cruise_name,
         ship=ship,
         start_date=start_date,
@@ -1176,10 +1200,26 @@ def _run_interactive(args: argparse.Namespace) -> int:
         contributors=contributors,
         institutions=institutions,
     )
+    paths_path = config_path.with_name(f"{config_path.stem}{PATHS_FILE_SUFFIX}")
+    entries = _build_paths_entries(
+        ctd_root=ctd_root,
+        cnv_dir=cnv_dir,
+        ladcp_dir=ladcp_dir,
+        gebco_nc=gebco_nc,
+        output_dir=output_dir,
+    )
     config_path.parent.mkdir(parents=True, exist_ok=True)
     _write_file(config_path, config_text)
+    _write_file(
+        paths_path,
+        paths_text(
+            entries,
+            header="# ctdcast paths file — generated by ctdcast init --interactive\n",
+        ),
+    )
     _section_header("Done")
     print(f"  Config written : {config_path}")
+    print(f"  Paths written  : {paths_path}")
     if _draft_msg:
         print(_draft_msg)
     return 0
@@ -1580,15 +1620,46 @@ def _format_sections_yaml(
     return "\n".join(lines)
 
 
-def _build_config_text(
+def _build_paths_entries(
     ctd_root: str,
     cnv_dir: str | None,
-    cnv_pattern: str | None,
     ladcp_dir: str | None,
-    ladcp_pattern: str | None,
     gebco_nc: str | None,
-    groupings_yaml: str | None,
     output_dir: str,
+) -> dict[str, str]:
+    """Return the paths file's entries for the folders the wizard asked for.
+
+    Parameters
+    ----------
+    ctd_root : str
+        The CTD folder ctdcast writes (``proc_dir``).
+    cnv_dir, ladcp_dir, gebco_nc : str or None
+        The CNV and LADCP inputs and the bathymetry file; left out when empty.
+    output_dir : str
+        The report folder (``report_dir``).
+
+    Returns
+    -------
+    dict of str to str
+        Paths-file key -> path, for :func:`ctdcast.paths.paths_text`.
+    """
+    entries = {
+        "cnv_dir": cnv_dir,
+        "ladcp_dir": ladcp_dir,
+        "proc_dir": ctd_root,
+        # A LADCP root is only meaningful alongside a LADCP input, and the compiled
+        # LADCP product derives from it.
+        "ladcp_proc_dir": f"{ladcp_dir.rstrip('/')}_nc" if ladcp_dir else None,
+        "report_dir": output_dir,
+        "bathy_path": gebco_nc,
+    }
+    return {k: v for k, v in entries.items() if v}
+
+
+def _build_config_text(
+    cnv_pattern: str | None,
+    ladcp_pattern: str | None,
+    groupings_yaml: str | None,
     cruise_name: str,
     ship: str,
     start_date: str,
@@ -1599,40 +1670,23 @@ def _build_config_text(
     | None = None,
     institutions: list[dict[str, str]] | None = None,
 ) -> str:
-    """Build a config.yaml string with user-supplied paths and cruise metadata."""
-    cnv_line = f"  cnv_dir: {cnv_dir}" if cnv_dir else "  # cnv_dir: /path/to/cnv"
+    """Build a config.yaml string with cruise metadata; the data paths go in the paths file."""
     pattern_default = "*.cnv"
     cnv_pattern_line = (
         f"  cnv_pattern: {cnv_pattern}"
         if cnv_pattern and cnv_pattern != pattern_default
         else f"  # cnv_pattern: {pattern_default}  # glob to select CNV files"
     )
-    # A LADCP root is only meaningful alongside a LADCP input, and the compiled
-    # LADCP product derives from it -- so one key replaces the two the wizard
-    # used to omit entirely, leaving every LADCP config to fail stage 1.
-    ladcp_root_line = (
-        f"  ladcp_root: {ladcp_dir.rstrip('/')}_nc"
-        if ladcp_dir
-        else "  # ladcp_root: /path/to/ladcp_nc   # stage dirs + ladcp_profiles.nc"
-    )
     sections_line = (
         f"  groupings_yaml: {groupings_yaml}"
         if groupings_yaml
-        else "  # groupings_yaml: /path/to/ctd_groupings.yaml"
-    )
-    ladcp_line = (
-        f"  ladcp_dir: {ladcp_dir}" if ladcp_dir else "  # ladcp_dir: /path/to/ladcp"
+        else "  # groupings_yaml: ctd_groupings.yaml"
     )
     ladcp_pattern_default = "*.mat"
     ladcp_pattern_line = (
         f"  ladcp_pattern: {ladcp_pattern}"
         if ladcp_pattern and ladcp_pattern != ladcp_pattern_default
         else f"  # ladcp_pattern: {ladcp_pattern_default}  # * = zero-padded cast number"
-    )
-    gebco_line = (
-        f"  gebco_nc: {gebco_nc}"
-        if gebco_nc
-        else "  # gebco_nc: /path/to/GEBCO_2025.nc"
     )
     platform_line = (
         f"  platform: {platform}"
@@ -1644,26 +1698,13 @@ def _build_config_text(
     )
     return (
         "# ctdcast configuration — generated by ctdcast init --interactive\n"
-        "# Run 'ctdcast validate config.yaml' to check all paths before the first run.\n"
+        "# Where the data are is in the paths file beside it (<name>.paths.yaml).\n"
+        "# Run 'ctdcast validate <name>.yaml' to check all paths before the first run.\n"
         "\n"
         "data:\n"
-        "  # Inputs ctdcast only reads.\n"
-        f"{cnv_line}\n"
         f"{cnv_pattern_line}\n"
-        f"{ladcp_line}\n"
         f"{ladcp_pattern_line}\n"
         f"{sections_line}\n"
-        "  # ship_track: /path/to/ship_track.nc\n"
-        f"{gebco_line}\n"
-        "\n"
-        "  # Roots ctdcast owns: stage1/ ... stage3/ and the compiled product\n"
-        "  # live inside, so a product cannot drift from the files it was built\n"
-        "  # from. Created for you.\n"
-        f"  ctd_root: {ctd_root}\n"
-        f"{ladcp_root_line}\n"
-        "\n"
-        "output:\n"
-        f"  dir: {output_dir}\n"
         "\n"
         "generate:\n"
         "  stations: true\n"

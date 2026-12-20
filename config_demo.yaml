@@ -92,19 +92,11 @@ sensors:
   aliases:
     "FLNTURTD-3508": "3508"
 
+# Where the demo's files are is in config_demo.paths.yaml beside this file, which every
+# command reads.
 data:
-  nc_dir:       tests/fixtures/nc
-  # The demo compiles profiles.nc into a work folder, so the committed fixtures are never written:
-  # run it with `ctdcast run config_demo.yaml --stage profiles` (see the header).
-  profiles_nc:  demo_work/profiles_demo.nc
   groupings_yaml: tests/fixtures/ctd_sections_demo.yaml
-  ladcp_dir:    tests/fixtures/ladcp
-  gebco_nc:     tests/fixtures/gebco_demo.nc   # committed subset covering the demo region; maps render without it
-  # gebco_nc: /path/to/GEBCO_2025.nc          # a full GEBCO grid for real cruises
   # ladcp_pattern: "cruise_*_ladcp.mat"    # if your LADCP files aren't named NNN.mat (* = cast)
-
-output:
-  dir: demo_report
 
 generate:
   stations:   true

@@ -79,7 +79,7 @@ processing stage, products, and the compiled file at the top:
 
 .. code-block:: text
 
-   /data/cruise/CTD/ctd_nc/          # ctd_root
+   /data/cruise/CTD/ctd_nc/          # proc_dir
        stage1/
            MIXSED2_001_stage1.nc     # the raw file read to netCDF (named after it)
            MIXSED2_002_stage1.nc
@@ -92,7 +92,7 @@ processing stage, products, and the compiled file at the top:
                MIXSED2_001_1dbar_down.nc   # a product, as configured
        profiles.nc                   # the compiled casts
 
-   /data/cruise/LADCP/ladcp_nc/      # ladcp_root
+   /data/cruise/LADCP/ladcp_nc/      # ladcp_proc_dir
        stage1/
        ladcp_profiles.nc
 
@@ -103,30 +103,34 @@ See :doc:`data_files` for what each file contains.
 
 ----
 
-Edit config.yaml
-----------------
+Edit config.yaml and its paths file
+-----------------------------------
 
-Generate a template with ``ctdcast init`` (it writes a commented ``config.yaml`` in
-the current directory), then adjust the paths:
+Generate templates with ``ctdcast init``: it writes a commented ``config.yaml`` (how to
+process and report) and ``config.paths.yaml`` beside it (where the data are), which each
+command reads.  Adjust the paths:
 
 .. code-block:: yaml
 
-   data:
-     ctd_root:     /data/cruise/CTD/ctd_nc     # ctdcast's; profiles.nc goes at its top
-     hex_dir:      /data/cruise/CTD/raw        # .hex + .xmlcon, read only
-     # cnv_dir:    /data/cruise/CTD/cnv        # or .cnv instead (needs ctdcast[cnv])
-     groupings_yaml: /data/cruise/config/ctd_groupings.yaml
-     gebco_nc:     /data/GEBCO_2025.nc         # optional
+   # config.paths.yaml
+   proc_dir:   /data/cruise/CTD/ctd_nc     # ctdcast's; profiles.nc goes at its top
+   hex_dir:    /data/cruise/CTD/raw        # .hex + .xmlcon, read only
+   # cnv_dir:  /data/cruise/CTD/cnv        # or .cnv instead (needs ctdcast[cnv])
+   bathy_path: /data/GEBCO_2025.nc         # optional
+   report_dir: /data/cruise/report
 
-   output:
-     dir: /data/cruise/report
+.. code-block:: yaml
+
+   # config.yaml
+   data:
+     groupings_yaml: ctd_groupings.yaml
 
    generate:
      stations:   true
      sections:   true    # requires profiles.nc and groupings_yaml
      timeseries: true    # requires profiles.nc
 
-Leave ``gebco_nc`` blank or omit it entirely if you do not have a GEBCO file — maps will
+Leave out ``bathy_path`` if you do not have a GEBCO file — maps will
 render without bathymetry.  Sea-Bird's processing steps (Wild Edit, filters, alignment, cell
 thermal mass, Loop Edit) and the products go in a ``data_processing`` block;
 ``ctdcast inspect cast.cnv`` prints that block from a CNV's own header, so you can start from

@@ -9,7 +9,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Paths file (`<project>.paths.yaml`, `ctdcast.Paths`): where the data are, read with `--paths` or as the first argument; relative paths are relative to the file.
+- Paths file (`<project>.paths.yaml`, `ctdcast.Paths`): where the data are, read with `--paths` or from `<config stem>.paths.yaml` beside the config; relative paths are relative to the file (#74).
+- `ctdcast init` writes a paths file beside the config, and `ctdcast paths <config>` prints the paths file a config's paths become.
 - Stage 1 reads raw SBE 911plus `.hex` with its `.xmlcon` at the native scan rate, through `seabirdscientific` (`data.hex_dir`, `data.ctd_raw_format`) (#65).
 - `readers.xmlcon` and `readers.hex` (`read_hex`, `time_anchor`, `check_bottle_log`) (#65).
 - Cast page header: *Raw input* names the file(s) and format the cast was read from (#65).
@@ -36,7 +37,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `validate` lists the output folders a first run creates instead of failing; it, `process` and `report` stop when an output folder is on a drive that is not mounted.
+- `validate` lists the output folders a first run creates instead of failing; it, `process` and `report` stop when an output folder is on a drive that is not mounted (#74).
 - `seabirdscientific` is a core dependency (#65).
 - A sensor role whose measured variable is absent links its raw signal instead of warning (#65).
 - Cast page: without LADCP, the CT/SA/σ₀ profile keeps the two-column layout at its slot width (#65).
@@ -62,7 +63,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Breaking changes
 
-- A relative path in the config's `data:` block, `output.dir` or `cruise_info.institutions_file` is relative to the config file, not the current folder.
+- A relative path in the config's `data:` block, `output.dir` or `cruise_info.institutions_file` is relative to the config file, not the current folder (#74).
 - Files store science values as float32 and QC flags as int8; time and position stay float64 (#69).
 
 ### Deprecated

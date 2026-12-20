@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+import yaml
 from PIL import Image
 
 from ctdcast.processors.profiles import build_profiles
@@ -144,12 +145,18 @@ def test_cli_report_overview_panels_fill_their_slot(tmp_path: Path) -> None:
     import sys
 
     root = Path(__file__).resolve().parents[1]
+    fixtures = root / "tests" / "fixtures"
     cfg = (root / "config_demo.yaml").read_text(encoding="utf-8")
-    # The demo compiles into demo_work/; this test reports from the committed profiles file.
-    cfg = cfg.replace("demo_work/profiles_demo.nc", "tests/fixtures/profiles_demo.nc")
-    cfg = cfg.replace("tests/fixtures", str(root / "tests" / "fixtures"))
-    cfg = cfg.replace("  dir: demo_report", f"  dir: {tmp_path / 'out'}")
+    cfg = cfg.replace("tests/fixtures", str(fixtures))
     (tmp_path / "config.yaml").write_text(cfg, encoding="utf-8")
+    paths = yaml.safe_load(
+        (root / "config_demo.paths.yaml").read_text(encoding="utf-8")
+    )
+    paths = {k: str(root / v) for k, v in paths.items()}
+    # The demo compiles into demo_work/; this test reports from the committed profiles file.
+    paths["profiles_path"] = str(fixtures / "profiles_demo.nc")
+    paths["report_dir"] = str(tmp_path / "out")
+    (tmp_path / "config.paths.yaml").write_text(yaml.safe_dump(paths), encoding="utf-8")
     subprocess.run(
         [sys.executable, "-m", "ctdcast", "report", str(tmp_path / "config.yaml")],
         check=True,

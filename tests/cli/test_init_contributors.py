@@ -42,14 +42,9 @@ def test_empty_contributors_block_is_commented_and_parses():
 
 def test_generated_config_with_contributors_parses_and_validates():
     txt = _build_config_text(
-        ctd_root="/d/nc",
-        cnv_dir=None,
         cnv_pattern=None,
-        ladcp_dir=None,
         ladcp_pattern=None,
-        gebco_nc=None,
         groupings_yaml=None,
-        output_dir="out",
         cruise_name="odb2026",
         ship="Odon de Buen",
         start_date="2026-07-09",

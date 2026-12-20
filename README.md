@@ -40,7 +40,7 @@ For the full pipeline — sections, time series, LADCP, the sensor inventory, th
 record — write a config and run it:
 
 ```bash
-ctdcast init --interactive        # guided config.yaml
+ctdcast init --interactive        # guided config.yaml and config.paths.yaml
 ctdcast validate config.yaml      # check the config before the first run
 ctdcast run config.yaml           # every stage from the raw files, then the report
 ```
