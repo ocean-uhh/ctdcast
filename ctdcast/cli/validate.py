@@ -8,13 +8,14 @@ from pathlib import Path
 
 import yaml
 
+from ctdcast.cli._paths import add_paths_argument
 from ctdcast.config.global_attrs import cruise_name
 from ctdcast.config.layout import processing_view
 from ctdcast.config.loader import (
     ConfigError,
     SectionsConfig,
     groupings_path,
-    load_config,
+    load_cruise_config,
 )
 from ctdcast.config.people import check_contributors, contributor_attrs
 from ctdcast.config.preferred_sensors import GROUPS
@@ -69,6 +70,8 @@ Examples:
         parser = argparse.ArgumentParser(prog="ctdcast validate", **kwargs)
 
     parser.add_argument("config", type=Path, help="Path to config YAML file.")
+
+    add_paths_argument(parser)
     parser.add_argument(
         "--strict",
         action="store_true",
@@ -89,7 +92,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        cfg = load_config(cfg_path)
+        cfg = load_cruise_config(cfg_path, getattr(args, "paths", None))
     except ConfigError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -139,16 +142,17 @@ def run(args: argparse.Namespace) -> int:
     # because the alternative is stage 1 writing 200 files somewhere unintended.
     if nc_dir is not None:
         if not nc_dir.exists():
-            if nc_dir.parent.exists():
-                warnings.append(
-                    f"data.ctd_root does not exist yet: {nc_dir} — "
-                    f"`ctdcast process --stage 1` will create it."
+            existing = nearest_existing_folder(nc_dir)
+            if is_mount_folder(existing):
+                errors.append(
+                    f"data.ctd_root does not exist, and nothing on its path does below "
+                    f"{existing}: {nc_dir}. Check the path, and whether the drive is "
+                    f"mounted."
                 )
             else:
-                errors.append(
-                    f"data.ctd_root does not exist, and neither does its parent "
-                    f"{nc_dir.parent}: {nc_dir}. Check the path, and whether the "
-                    f"drive is mounted."
+                warnings.append(
+                    f"data.ctd_root does not exist yet: {nc_dir} — "
+                    f"`ctdcast process --stage 1` will create it (below {existing})."
                 )
         else:
             nc_files = sorted(nc_dir.glob("stage*/*.nc")) or sorted(nc_dir.glob("*.nc"))
@@ -500,3 +504,50 @@ def _parse_cast_nums_from_dir(nc_dir: Path) -> set[int]:
         if parsed is not None:
             nums.add(parsed[0])
     return nums
+
+
+#: Folders that hold mount points: a path that exists only up to one of these names a drive
+#: that is not mounted, or a mistyped one.
+_MOUNT_FOLDERS = ("/Volumes", "/media", "/mnt", "/run/media")
+
+
+def nearest_existing_folder(path: Path) -> Path:
+    """Return *path*, or its nearest ancestor, that exists.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        An absolute path.
+
+    Returns
+    -------
+    pathlib.Path
+        The first of *path* and its parents that exists (at worst the filesystem root).
+    """
+    for candidate in (path, *path.parents):
+        if candidate.exists():
+            return candidate
+    return Path(path.anchor)
+
+
+def is_mount_folder(folder: Path) -> bool:
+    """Return True when *folder* is a filesystem root, a mount-point folder, or a user's media.
+
+    Parameters
+    ----------
+    folder : pathlib.Path
+        An existing folder.
+
+    Returns
+    -------
+    bool
+        True for ``/``, a drive root, ``/Volumes``, ``/media``, ``/mnt``, ``/run/media`` and
+        ``/media/<user>`` / ``/run/media/<user>``: a missing folder directly below one of
+        these is a drive that is not mounted, not an output folder to create.
+    """
+    text = folder.as_posix().rstrip("/") or "/"
+    if folder == Path(folder.anchor):
+        return True
+    if text in _MOUNT_FOLDERS:
+        return True
+    return folder.parent.as_posix() in ("/media", "/run/media")

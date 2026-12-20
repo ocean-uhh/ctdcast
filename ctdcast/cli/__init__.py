@@ -66,7 +66,9 @@ def main() -> None:
     _fit.build_parser(subparsers)
     _list.build_parser(subparsers)
 
-    args = parser.parse_args()
+    from ctdcast.cli._paths import move_paths_file
+
+    args = parser.parse_args(move_paths_file(sys.argv[1:]))
     from ctdcast.config.loader import ConfigError
 
     try:

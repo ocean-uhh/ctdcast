@@ -137,6 +137,97 @@ def load_config(path: Path | str) -> dict[str, Any]:
     return data
 
 
+#: The ``data:`` keys that name a file or folder; :func:`load_cruise_config` resolves them.
+DATA_PATH_KEYS = (
+    "cnv_dir",
+    "hex_dir",
+    "ladcp_dir",
+    "ctd_root",
+    "nc_dir",
+    "ladcp_root",
+    "ladcp_nc",
+    "profiles_nc",
+    "ladcp_profiles_nc",
+    "gebco_nc",
+    "ship_track",
+    "groupings_yaml",
+    "section_yaml",
+)
+
+
+def load_cruise_config(
+    path: Path | str, paths_file: Path | str | None = None
+) -> dict[str, Any]:
+    """Read a cruise config, with every data path absolute, and a paths file if given.
+
+    A relative path in the config's ``data:`` block or ``output.dir`` is relative to the
+    config file's folder, and ``~`` is expanded. A paths file (:class:`ctdcast.paths.Paths`)
+    supplies the paths the config leaves out, under the config's own key names, so every
+    command reads one ``data:`` mapping whichever file a path came from.
+
+    Parameters
+    ----------
+    path : path-like
+        The cruise config.
+    paths_file : path-like, optional
+        The paths file.
+
+    Returns
+    -------
+    dict
+        The config, with ``data:`` and ``output.dir`` paths absolute (as strings).
+
+    Raises
+    ------
+    ConfigError
+        As :func:`load_config` and :meth:`ctdcast.paths.Paths.from_file`, or when the config
+        and the paths file both give the same path.
+    FileNotFoundError
+        When either file does not exist.
+    """
+    from ctdcast.paths import CONFIG_ALIASES, PATHS_FIELDS, Paths, resolve_path
+
+    cfg_path = Path(path)
+    cfg = copy.deepcopy(load_config(cfg_path))
+    base = cfg_path.expanduser().resolve().parent
+    data = dict(cfg.get("data") or {})
+    for key in DATA_PATH_KEYS:
+        if key in data:
+            resolved = resolve_path(data[key], base)
+            data[key] = None if resolved is None else str(resolved)
+    output = dict(cfg.get("output") or {})
+    if "dir" in output:
+        resolved = resolve_path(output["dir"], base)
+        output["dir"] = None if resolved is None else str(resolved)
+
+    if paths_file is not None:
+        given = Paths.from_file(paths_file).given()
+        for key, value in given.items():
+            target = PATHS_FIELDS[key]
+            if target == "output.dir":
+                block, name, spelled = output, "dir", ["dir"]
+            else:
+                block, name = data, target
+                spelled = [target] + [
+                    a for a, t in CONFIG_ALIASES.items() if t == target
+                ]
+            clash = [k for k in spelled if block.get(k)]
+            if clash:
+                where = "output" if target == "output.dir" else "data"
+                msg = (
+                    f"{key} is in the paths file {paths_file} and {where}.{clash[0]} in the "
+                    f"config {cfg_path}; give it in one place (the paths file)."
+                )
+                raise ConfigError(msg)
+            block[name] = str(value)
+
+    if data or "data" in cfg:
+        cfg["data"] = data
+    if output or "output" in cfg:
+        cfg["output"] = output
+    return cfg
+
+
 def warn_section_yaml_deprecated() -> None:
     """Warn that ``section_yaml`` is deprecated in favour of ``groupings_yaml``.
 

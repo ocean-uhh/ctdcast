@@ -20,6 +20,9 @@ only the second kind is safe to delete and regenerate:
    * - Output roots — created and written by ctdcast
      - ``ctd_root``, ``ladcp_root``
 
+A relative path in this block, or in ``output.dir``, is relative to the config file's folder,
+and ``~`` is expanded.  The paths may instead come from a paths file; see :ref:`paths_file`.
+
 A cruise's raw CTD input is either its CNV files (``cnv_dir``) or its raw SBE 911plus
 ``.hex`` files (``hex_dir``), never both: ``ctd_raw_format`` names which one stage 1
 reads, so a stray directory never changes what a cruise is read from.
@@ -106,6 +109,73 @@ reads, so a stray directory never changes what a cruise is read from.
    * - ``ladcp_nc``
      - no
      - Superseded spelling of ``ladcp_root``, still accepted.
+
+.. _paths_file:
+
+Paths file (``<project>.paths.yaml``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A paths file says where the data are, so the cruise config can say only how to process them.
+Every command that reads data takes it as ``--paths FILE``, or as the first argument before the
+config::
+
+    ctdcast run msm142.paths.yaml config/ctd/msm142.yaml
+    ctdcast run config/ctd/msm142.yaml --paths msm142.paths.yaml
+
+A relative path in the paths file is relative to the paths file's folder, and ``~`` is
+expanded.  A paths file kept on a ship drive beside the data therefore works wherever each
+laptop mounts the drive.  The keys go at the top level, or in a ``ctdcast:`` block when one
+paths file serves several tools::
+
+    ctdcast:
+      hex_dir: ~/Dropbox/data/cruises/msm142/CTD/raw
+      proc_dir: ~/Dropbox/data/cruises/msm142/CTD/ctdcast
+      report_dir: outputs/report/ctd
+      bathy_path: ~/data/bathymetry/GEBCO_2025.nc
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 50
+
+   * - Paths file
+     - Config key it supplies
+     - What it is
+   * - ``hex_dir``
+     - ``data.hex_dir``
+     - Raw ``.hex`` files with their ``.xmlcon``
+   * - ``cnv_dir``
+     - ``data.cnv_dir``
+     - CNV files
+   * - ``ladcp_dir``
+     - ``data.ladcp_dir``
+     - Processed LADCP ``.mat`` files
+   * - ``proc_dir``
+     - ``data.ctd_root``
+     - The CTD folder ctdcast writes
+   * - ``ladcp_proc_dir``
+     - ``data.ladcp_root``
+     - The LADCP folder ctdcast writes
+   * - ``report_dir``
+     - ``output.dir``
+     - The report pages
+   * - ``bathy_path``
+     - ``data.gebco_nc``
+     - The bathymetry netCDF
+   * - ``ship_track_path``
+     - ``data.ship_track``
+     - The ship track netCDF
+   * - ``profiles_path``
+     - ``data.profiles_nc``
+     - ``profiles.nc`` when it is elsewhere
+   * - ``ladcp_profiles_path``
+     - ``data.ladcp_profiles_nc``
+     - ``ladcp_profiles.nc`` when it is elsewhere
+
+Names follow the family rule: ``*_dir`` is a folder, ``*_path`` a file.  A path given in both
+the paths file and the config is an error naming both.  ``ctdcast validate`` treats a missing
+output folder as one the first run creates, and reports an error only when nothing on the
+path exists below a mount folder (``/Volumes``, ``/media``, ``/mnt``) or the filesystem root,
+which is a drive that is not mounted.
 
 ``output`` block
 ~~~~~~~~~~~~~~~~

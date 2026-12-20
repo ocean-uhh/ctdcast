@@ -6,8 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from ctdcast.cli._paths import add_paths_argument
 from ctdcast.config.layout import processing_view
-from ctdcast.config.loader import load_config
+from ctdcast.config.loader import load_cruise_config
 
 
 def build_parser(
@@ -41,6 +42,7 @@ Examples:
     else:
         parser = argparse.ArgumentParser(prog="ctdcast fit", **kwargs)
     parser.add_argument("config", type=Path, help="Path to config YAML file.")
+    add_paths_argument(parser)
     parser.add_argument(
         "--only",
         type=int,
@@ -75,7 +77,7 @@ def run(args: argparse.Namespace) -> int:
     if not cfg_path.exists():
         print(f"Config file not found: {cfg_path}", file=sys.stderr)
         return 1
-    cfg = load_config(cfg_path)
+    cfg = load_cruise_config(cfg_path, getattr(args, "paths", None))
     data = cfg.get("data") or {}
     root_raw = data.get("ctd_root") or data.get("nc_dir")
     if not root_raw or not Path(root_raw).is_dir():

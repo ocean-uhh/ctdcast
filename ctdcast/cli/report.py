@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 from ctdcast.cli._deprecate import DeprecatedAlias, warn_deprecated
-from ctdcast.config.loader import groupings_path, load_config
+from ctdcast.cli._paths import add_paths_argument
+from ctdcast.config.loader import groupings_path, load_cruise_config
 
 
 def build_parser(
@@ -47,6 +48,8 @@ Examples:
         parser = argparse.ArgumentParser(prog="ctdcast report", **kwargs)
 
     parser.add_argument("config", type=Path, help="Path to config YAML file.")
+
+    add_paths_argument(parser)
 
     # Page-type selection
     page = parser.add_argument_group("page selection")
@@ -199,7 +202,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"Config file not found: {cfg_path}", file=sys.stderr)
         return 1
 
-    cfg = load_config(cfg_path)
+    cfg = load_cruise_config(cfg_path, getattr(args, "paths", None))
 
     data = cfg.get("data") or {}
     output = cfg.get("output") or {}
