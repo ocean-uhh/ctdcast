@@ -20,31 +20,63 @@ Names follow the family rule: ``*_dir`` is a folder, ``*_path`` a file.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
 from ctdcast.config.loader import ConfigError, load_yaml
 
-#: Each paths-file key, with the cruise-config key it replaces (``data:`` unless dotted).
-PATHS_FIELDS: dict[str, str] = {
-    "hex_dir": "hex_dir",
-    "cnv_dir": "cnv_dir",
-    "ladcp_dir": "ladcp_dir",
-    "proc_dir": "ctd_root",
-    "ladcp_proc_dir": "ladcp_root",
-    "report_dir": "output.dir",
-    "bathy_path": "gebco_nc",
-    "ship_track_path": "ship_track",
-    "profiles_path": "profiles_nc",
-    "ladcp_profiles_path": "ladcp_profiles_nc",
-}
 
-#: Older spellings of cruise-config keys, read as the key they stand for.
-CONFIG_ALIASES: dict[str, str] = {"nc_dir": "ctd_root", "ladcp_nc": "ladcp_root"}
+@dataclass(frozen=True)
+class DataKey:
+    """One path a cruise's data need: its paths-file key and the config key it supplies.
+
+    Attributes
+    ----------
+    paths_key : str
+        The key in a paths file (``*_dir`` a folder, ``*_path`` a file).
+    config_key : str
+        The key in the cruise config's ``data:`` block, or ``output.dir``.
+    aliases : tuple of str
+        Older spellings of *config_key* still read.
+    output : bool
+        True for a folder ctdcast creates and writes into.
+    """
+
+    paths_key: str
+    config_key: str
+    aliases: tuple[str, ...] = ()
+    output: bool = False
+
+
+#: Every path a cruise's data need: the one table the paths file, the config loader and
+#: ``validate`` read.
+DATA_KEYS: tuple[DataKey, ...] = (
+    DataKey("hex_dir", "hex_dir"),
+    DataKey("cnv_dir", "cnv_dir"),
+    DataKey("ladcp_dir", "ladcp_dir"),
+    DataKey("proc_dir", "ctd_root", ("nc_dir",), output=True),
+    DataKey("ladcp_proc_dir", "ladcp_root", ("ladcp_nc",), output=True),
+    DataKey("report_dir", "output.dir", output=True),
+    DataKey("bathy_path", "gebco_nc"),
+    DataKey("ship_track_path", "ship_track"),
+    DataKey("profiles_path", "profiles_nc"),
+    DataKey("ladcp_profiles_path", "ladcp_profiles_nc"),
+)
+
+#: Each paths-file key, with the cruise-config key it supplies.
+PATHS_FIELDS: dict[str, str] = {k.paths_key: k.config_key for k in DATA_KEYS}
+
+#: Config keys that name a file but are not data (the cast groupings), resolved the same way.
+CONFIG_FILE_KEYS: tuple[str, ...] = ("groupings_yaml", "section_yaml")
 
 #: The block a shared paths file keeps ctdcast's keys in.
 BLOCK = "ctdcast"
+
+#: Folders whose sub-folders are mount points: a path that exists only as far as one of
+#: these names a drive that is not mounted.
+MOUNT_FOLDERS: tuple[str, ...] = ("/Volumes", "/media", "/mnt", "/run/media")
 
 
 @dataclass(frozen=True)
@@ -108,7 +140,7 @@ class Paths:
         FileNotFoundError
             The file does not exist.
         """
-        path = Path(path).expanduser()
+        path = absolute(path)
         if not path.is_file():
             msg = f"Paths file not found: {path}"
             raise FileNotFoundError(msg)
@@ -148,6 +180,25 @@ class Paths:
         }
 
 
+def absolute(path: Path | str) -> Path:
+    """Return *path* absolute, ``~`` expanded, without following symlinks.
+
+    A mounted drive reached through a symlink keeps the name it was given, so a path made
+    relative to it stays on the drive wherever the drive is mounted.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        The path as given.
+
+    Returns
+    -------
+    pathlib.Path
+        The absolute path.
+    """
+    return Path(os.path.abspath(Path(path).expanduser()))  # noqa: PTH100  # resolve() follows symlinks
+
+
 def resolve_path(value: Any, base: Path) -> Path | None:  # noqa: ANN401  # a YAML value
     """Return *value* as an absolute path: ``~`` expanded, a relative path joined to *base*.
 
@@ -166,4 +217,58 @@ def resolve_path(value: Any, base: Path) -> Path | None:  # noqa: ANN401  # a YA
     if value is None or str(value).strip() == "":
         return None
     given = Path(str(value)).expanduser()
-    return given if given.is_absolute() else base / given
+    return absolute(given if given.is_absolute() else base / given)
+
+
+def output_folder_problem(folder: Path) -> tuple[str, str]:
+    """Say whether ctdcast may create the output folder *folder*, and what it would create.
+
+    Parameters
+    ----------
+    folder : pathlib.Path
+        An absolute output folder (a CTD or LADCP root, the report folder).
+
+    Returns
+    -------
+    tuple of (str, str)
+        ``("ok", "")`` when it exists; ``("create", text)`` naming the folders a run creates;
+        ``("error", text)`` when the nearest existing folder above it is the filesystem root,
+        a mount folder (:data:`MOUNT_FOLDERS`, ``/media/<user>``), or an empty folder
+        directly inside a mount folder that is not itself mounted (``/mnt/ship``): a drive
+        that is not mounted, where a run would otherwise write to the local disk. Any other
+        empty folder is noted in the ``"create"`` text.
+    """
+    if folder.is_dir():
+        return "ok", ""
+    missing = [folder]
+    existing = folder.parent
+    while not existing.exists() and existing != existing.parent:
+        missing.append(existing)
+        existing = existing.parent
+    missing.reverse()
+    text = existing.as_posix()
+    parent = existing.parent.as_posix()
+    empty = existing.is_dir() and not any(existing.iterdir())
+    if existing == existing.parent:
+        why = "the filesystem root"
+    elif text in MOUNT_FOLDERS:
+        why = "a mount folder"
+    elif parent in ("/media", "/run/media"):
+        why = "a user's mount folder"
+    elif parent in MOUNT_FOLDERS and empty and not os.path.ismount(existing):
+        why = "an empty mount point"
+    else:
+        why = ""
+    if why:
+        return "error", (
+            f"{folder} does not exist, and the nearest folder above it that does, {existing}, "
+            f"is {why}: is the drive mounted? Create the folder by hand if this is the "
+            f"right place."
+        )
+    names = ", ".join(str(m) for m in missing)
+    note = (
+        f" ({existing} is empty: if a drive should be mounted there, it is not)"
+        if empty
+        else ""
+    )
+    return "create", f"the first run creates {len(missing)} folder(s): {names}{note}"

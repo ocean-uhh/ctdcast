@@ -62,16 +62,27 @@ def stage_dir(root: Path | str, stage: int, *, create: bool = False) -> Path:
     stage : int
         The processing stage (1, 2, or 3).
     create : bool, optional
-        Create the directory (and parents) when true.
+        Create the directory (and parents) when true, unless the root is on a drive that is
+        not mounted (:func:`ctdcast.paths.output_folder_problem`).
 
     Returns
     -------
     Path
         The stage subdirectory.
+
+    Raises
+    ------
+    FileNotFoundError
+        When *create* is true and the root is on a drive that is not mounted.
     """
     _check_stage(stage)
     directory = Path(root) / STAGE_DIRS[stage]
-    if create:
+    if create and not directory.is_dir():
+        from ctdcast.paths import absolute, output_folder_problem
+
+        kind, text = output_folder_problem(absolute(root))
+        if kind == "error":
+            raise FileNotFoundError(text)
         directory.mkdir(parents=True, exist_ok=True)
     return directory
 

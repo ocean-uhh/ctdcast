@@ -78,8 +78,9 @@ class StagePaths:
     def from_config(cls, data: dict) -> StagePaths:
         """Resolve a config ``data:`` block, applying the flat-layout shim.
 
-        The one place the ``nc_dir`` → ``ctd_root`` compatibility rule lives, so
-        no caller decides it twice.  A config predating the stage layout names
+        The one place that decides which of ``ctd_root`` and ``nc_dir`` wins, so no
+        caller decides it twice (the spellings are listed in
+        :data:`ctdcast.paths.DATA_KEYS`).  A config predating the stage layout names
         ``nc_dir``/``ladcp_nc``; those become the roots directly, and
         :mod:`ctdcast.processors.stage_layout` recognises the unsuffixed files
         under them as stage 1 — flatness is a *naming* variant, so it is detected

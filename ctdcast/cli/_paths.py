@@ -24,16 +24,22 @@ def add_paths_argument(parser: argparse.ArgumentParser) -> None:
         metavar="FILE",
         help=(
             "Paths file (<project>.paths.yaml) saying where the data are; relative paths "
-            "in it are relative to the file. Also read when given before the config."
+            "in it are relative to the file. A *.paths.yaml given anywhere without --paths "
+            "is read the same way."
         ),
     )
 
 
+#: The commands that take ``--paths``.
+PATHS_COMMANDS = frozenset({"run", "process", "report", "clock", "fit", "validate"})
+
+
 def move_paths_file(argv: list[str]) -> list[str]:
-    """Return *argv* with a ``*.paths.yaml`` given before the config turned into ``--paths``.
+    """Return *argv* with a ``*.paths.yaml`` given as an argument turned into ``--paths``.
 
     ``ctdcast run msm142.paths.yaml msm142.yaml`` then reads as
-    ``ctdcast run msm142.yaml --paths msm142.paths.yaml``, the order oceanarray takes.
+    ``ctdcast run msm142.yaml --paths msm142.paths.yaml``, the order oceanarray takes; the
+    paths file may stand anywhere after the command.
 
     Parameters
     ----------
@@ -43,9 +49,11 @@ def move_paths_file(argv: list[str]) -> list[str]:
     Returns
     -------
     list of str
-        The arguments, the paths file moved behind ``--paths`` when it is the command's
-        first argument; otherwise unchanged.
+        The arguments with the first ``*.paths.yaml`` moved behind ``--paths``, for a command in :data:`PATHS_COMMANDS`; otherwise unchanged.
     """
-    if len(argv) >= 3 and argv[1].endswith(PATHS_FILE_SUFFIX) and "--paths" not in argv:
-        return [argv[0], *argv[2:], "--paths", argv[1]]
+    if not argv or argv[0] not in PATHS_COMMANDS or "--paths" in argv:
+        return list(argv)
+    for i, arg in enumerate(argv[1:], start=1):
+        if arg.endswith(PATHS_FILE_SUFFIX):
+            return [*argv[:i], *argv[i + 1 :], "--paths", arg]
     return list(argv)

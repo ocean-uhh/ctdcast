@@ -36,7 +36,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `validate` warns, not errors, on an output folder several levels from existing; it errors only when the path exists no further than a mount folder.
+- `validate` lists the output folders a first run creates instead of failing; it and `process` stop when an output folder is on a drive that is not mounted.
 - `seabirdscientific` is a core dependency (#65).
 - A sensor role whose measured variable is absent links its raw signal instead of warning (#65).
 - Cast page: without LADCP, the CT/SA/σ₀ profile keeps the two-column layout at its slot width (#65).
@@ -62,7 +62,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Breaking changes
 
-- A relative path in the config's `data:` block or `output.dir` is relative to the config file, not the current folder.
+- A relative path in the config's `data:` block, `output.dir` or `cruise_info.institutions_file` is relative to the config file, not the current folder.
 - Files store science values as float32 and QC flags as int8; time and position stay float64 (#69).
 
 ### Deprecated

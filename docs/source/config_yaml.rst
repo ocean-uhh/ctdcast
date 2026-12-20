@@ -20,7 +20,8 @@ only the second kind is safe to delete and regenerate:
    * - Output roots — created and written by ctdcast
      - ``ctd_root``, ``ladcp_root``
 
-A relative path in this block, or in ``output.dir``, is relative to the config file's folder,
+A relative path in this block, in ``output.dir`` or in ``cruise_info.institutions_file``, is
+relative to the config file's folder,
 and ``~`` is expanded.  The paths may instead come from a paths file; see :ref:`paths_file`.
 
 A cruise's raw CTD input is either its CNV files (``cnv_dir``) or its raw SBE 911plus
@@ -172,10 +173,15 @@ paths file serves several tools::
      - ``ladcp_profiles.nc`` when it is elsewhere
 
 Names follow the family rule: ``*_dir`` is a folder, ``*_path`` a file.  A path given in both
-the paths file and the config is an error naming both.  ``ctdcast validate`` treats a missing
-output folder as one the first run creates, and reports an error only when nothing on the
-path exists below a mount folder (``/Volumes``, ``/media``, ``/mnt``) or the filesystem root,
-which is a drive that is not mounted.
+the paths file and the config is an error naming both, even when the config's value is empty.
+
+An output folder (``proc_dir``, ``ladcp_proc_dir``, ``report_dir``) that does not exist yet is
+created by the first run; ``ctdcast validate`` lists the folders it will create, so a typo shows.
+When the nearest folder above it that exists is the filesystem root, a mount folder
+(``/Volumes``, ``/media``, ``/mnt``, ``/run/media``, ``/media/<user>``) or an empty folder
+directly inside one that is not mounted (``/mnt/ship``), the drive is taken to be not mounted:
+``validate`` reports an error and ``process`` stops before writing anything.  Create the folder
+by hand if it is the right place.  Any other empty folder on the way is named in the warning.
 
 ``output`` block
 ~~~~~~~~~~~~~~~~

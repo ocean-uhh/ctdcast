@@ -20,6 +20,7 @@ from ctdcast.config.loader import (
 from ctdcast.config.people import check_contributors, contributor_attrs
 from ctdcast.config.preferred_sensors import GROUPS
 from ctdcast.identity import cast_id_from_name, expand_cast_ids, format_cast_id
+from ctdcast.paths import output_folder_problem
 from ctdcast.processors import StagePaths
 from ctdcast.processors.profiles import validate_preferred_against_catalog
 from ctdcast.processors.sensor_catalog import (
@@ -127,33 +128,21 @@ def run(args: argparse.Namespace) -> int:
     nc_dir: Path | None = _paths.ctd_root
     out_dir: Path | None = Path(output["dir"]) if output.get("dir") else None
 
-    # ctd_root: per-cast files live under stageN/, with the flat layout still
-    # accepted for a directory written before the stage layout.
-    # Same distinction as for the derived profiles.nc, applied one
-    # block earlier: `ctd_root` is a directory ctdcast WRITES INTO -- stage1/ and
-    # its contents are outputs of `process --stage 1` -- so a fresh, valid config
-    # legitimately points at a root that does not exist yet.  Erroring there
-    # breaks the same contract.  `output.dir` already sets the precedent: validate
-    # creates it rather than failing.
-    #
-    # A missing root is still ambiguous between "not built yet" and a typo, so use
-    # evidence instead of a coin flip: if the PARENT is missing too, the path is
-    # wrong or the volume is not mounted -- that is an error, and a loud one,
-    # because the alternative is stage 1 writing 200 files somewhere unintended.
+    # ctd_root, ladcp_root and output.dir are folders ctdcast WRITES INTO, so a fresh,
+    # valid config points at folders that do not exist yet: that is a warning naming every
+    # folder the first run creates, so a typo shows in the list.  It is an error only when
+    # the path stops at a mount folder, the filesystem root or an empty folder -- a drive
+    # that is not mounted, where a run would otherwise write to the local disk.  The same
+    # check stops `process` before it creates a stage folder.
+    for label, folder in (
+        ("data.ladcp_root", _paths.ladcp_root),
+        ("output.dir", out_dir),
+    ):
+        if folder is not None:
+            _check_output_folder(label, folder, errors, warnings)
     if nc_dir is not None:
         if not nc_dir.exists():
-            existing = nearest_existing_folder(nc_dir)
-            if is_mount_folder(existing):
-                errors.append(
-                    f"data.ctd_root does not exist, and nothing on its path does below "
-                    f"{existing}: {nc_dir}. Check the path, and whether the drive is "
-                    f"mounted."
-                )
-            else:
-                warnings.append(
-                    f"data.ctd_root does not exist yet: {nc_dir} — "
-                    f"`ctdcast process --stage 1` will create it (below {existing})."
-                )
+            _check_output_folder("data.ctd_root", nc_dir, errors, warnings)
         else:
             nc_files = sorted(nc_dir.glob("stage*/*.nc")) or sorted(nc_dir.glob("*.nc"))
             if not nc_files:
@@ -314,7 +303,7 @@ def run(args: argparse.Namespace) -> int:
     if out_dir is not None:
         if out_dir.exists() and not out_dir.is_dir():
             errors.append(f"output.dir exists but is not a directory: {out_dir}")
-        else:
+        elif output_folder_problem(out_dir)[0] != "error":
             try:
                 out_dir.mkdir(parents=True, exist_ok=True)
                 print(f"  output.dir: ok ({out_dir})")
@@ -506,48 +495,22 @@ def _parse_cast_nums_from_dir(nc_dir: Path) -> set[int]:
     return nums
 
 
-#: Folders that hold mount points: a path that exists only up to one of these names a drive
-#: that is not mounted, or a mistyped one.
-_MOUNT_FOLDERS = ("/Volumes", "/media", "/mnt", "/run/media")
-
-
-def nearest_existing_folder(path: Path) -> Path:
-    """Return *path*, or its nearest ancestor, that exists.
+def _check_output_folder(
+    label: str, folder: Path, errors: list[str], warnings: list[str]
+) -> None:
+    """Add an error or a warning for an output folder that does not exist yet.
 
     Parameters
     ----------
-    path : pathlib.Path
-        An absolute path.
-
-    Returns
-    -------
-    pathlib.Path
-        The first of *path* and its parents that exists (at worst the filesystem root).
-    """
-    for candidate in (path, *path.parents):
-        if candidate.exists():
-            return candidate
-    return Path(path.anchor)
-
-
-def is_mount_folder(folder: Path) -> bool:
-    """Return True when *folder* is a filesystem root, a mount-point folder, or a user's media.
-
-    Parameters
-    ----------
+    label : str
+        The config key, for the message.
     folder : pathlib.Path
-        An existing folder.
-
-    Returns
-    -------
-    bool
-        True for ``/``, a drive root, ``/Volumes``, ``/media``, ``/mnt``, ``/run/media`` and
-        ``/media/<user>`` / ``/run/media/<user>``: a missing folder directly below one of
-        these is a drive that is not mounted, not an output folder to create.
+        The folder.
+    errors, warnings : list of str
+        Collected messages; one is appended unless the folder exists.
     """
-    text = folder.as_posix().rstrip("/") or "/"
-    if folder == Path(folder.anchor):
-        return True
-    if text in _MOUNT_FOLDERS:
-        return True
-    return folder.parent.as_posix() in ("/media", "/run/media")
+    kind, text = output_folder_problem(folder)
+    if kind == "error":
+        errors.append(f"{label}: {text}")
+    elif kind == "create":
+        warnings.append(f"{label} does not exist yet: {text}.")

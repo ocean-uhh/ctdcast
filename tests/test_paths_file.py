@@ -12,7 +12,8 @@ import yaml
 from ctdcast.cli import process as _process
 from ctdcast.cli._paths import move_paths_file
 from ctdcast.config.loader import ConfigError, load_cruise_config
-from ctdcast.paths import Paths
+from ctdcast.paths import Paths, output_folder_problem
+from ctdcast.processors.stage_layout import stage_dir
 
 HEX_SLICE = Path(__file__).parent / "fixtures" / "hex_slice"
 
@@ -25,7 +26,7 @@ def _write(path: Path, content: dict) -> Path:
 
 def test_relative_entries_are_relative_to_the_paths_file(tmp_path):
     f = _write(tmp_path / "repo" / "msm142.paths.yaml", {"hex_dir": "../data/raw"})
-    assert Paths.from_file(f).hex_dir == tmp_path / "repo" / ".." / "data" / "raw"
+    assert Paths.from_file(f).hex_dir == tmp_path / "data" / "raw"
 
 
 def test_ctdcast_block_is_read_and_other_tools_blocks_ignored(tmp_path):
@@ -73,9 +74,8 @@ def test_config_paths_are_relative_to_the_config_file(tmp_path, monkeypatch):
     )
     monkeypatch.chdir(tmp_path)
     loaded = load_cruise_config(cfg)
-    folder = cfg.resolve().parent
-    assert loaded["data"]["ctd_root"] == str(folder / "../../ctd")
-    assert loaded["output"]["dir"] == str(folder / "report")
+    assert loaded["data"]["ctd_root"] == str(tmp_path / "repo" / "ctd")
+    assert loaded["output"]["dir"] == str(cfg.parent / "report")
 
 
 def test_paths_file_fills_the_config_under_its_own_keys(tmp_path):
@@ -105,6 +105,8 @@ def test_paths_file_fills_the_config_under_its_own_keys(tmp_path):
         ({"ctd_root": "/a"}, {}, "proc_dir"),
         ({"nc_dir": "/a"}, {}, "proc_dir"),
         ({}, {"dir": "/r"}, "report_dir"),
+        ({"ctd_root": ""}, {}, "proc_dir"),
+        ({"ctd_root": None}, {}, "proc_dir"),
     ],
 )
 def test_a_path_in_both_files_is_an_error(
@@ -130,6 +132,99 @@ def test_paths_file_before_the_config_becomes_the_paths_option():
         "msm142.paths.yaml",
     ]
     assert move_paths_file(["run", "msm142.yaml"]) == ["run", "msm142.yaml"]
+
+
+def test_paths_file_anywhere_after_the_command():
+    argv = ["run", "--force", "c.paths.yaml", "c.yaml"]
+    assert move_paths_file(argv) == [
+        "run",
+        "--force",
+        "c.yaml",
+        "--paths",
+        "c.paths.yaml",
+    ]
+
+
+@pytest.mark.parametrize("command", ["convert", "draft", "init", "list", "inspect"])
+def test_commands_without_paths_option_are_left_alone(command):
+    argv = [command, "c.paths.yaml", "c.yaml"]
+    assert move_paths_file(argv) == argv
+
+
+def test_symlinked_folder_is_kept_in_config_and_paths_file(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "SHIPDRIVE"
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks not available")
+    cfg = _write(link / "cruise.yaml", {"data": {"hex_dir": "raw"}})
+    paths = _write(link / "c.paths.yaml", {"proc_dir": "ctd"})
+    data = load_cruise_config(cfg, paths)["data"]
+    assert data["hex_dir"] == str(link / "raw")
+    assert data["ctd_root"] == str(link / "ctd")
+
+
+def test_institutions_file_is_relative_to_the_config(tmp_path):
+    cfg = _write(
+        tmp_path / "repo" / "cruise.yaml",
+        {"cruise_info": {"institutions_file": "institutions.yaml"}},
+    )
+    loaded = load_cruise_config(cfg)
+    assert loaded["cruise_info"]["institutions_file"] == str(
+        cfg.parent / "institutions.yaml"
+    )
+
+
+def test_output_folder_that_exists_is_ok(tmp_path):
+    assert output_folder_problem(tmp_path) == ("ok", "")
+
+
+def test_output_folders_below_an_existing_one_are_listed(tmp_path):
+    (tmp_path / "keep").write_text("x")
+    kind, text = output_folder_problem(tmp_path / "a" / "b")
+    assert kind == "create"
+    assert "2 folder(s)" in text
+    assert str(tmp_path / "a") in text
+
+
+def test_output_folder_below_an_empty_folder_is_created_with_a_note(tmp_path):
+    empty = tmp_path / "msm152"
+    empty.mkdir()
+    kind, text = output_folder_problem(empty / "CTD" / "ctdcast")
+    assert kind == "create"
+    assert "is empty: if a drive should be mounted there" in text
+
+
+def test_empty_mount_point_inside_a_mount_folder_is_an_error(monkeypatch, tmp_path):
+    import ctdcast.paths as paths_mod
+
+    mount_folder = tmp_path / "mnt"
+    (mount_folder / "ship").mkdir(parents=True)
+    monkeypatch.setattr(paths_mod, "MOUNT_FOLDERS", (mount_folder.as_posix(),))
+    kind, text = output_folder_problem(mount_folder / "ship" / "SHIPDRIVE" / "CTD")
+    assert kind == "error"
+    assert "an empty mount point" in text
+
+
+@pytest.mark.parametrize(
+    "folder", ["/Volumes/ctdcast-no-such-drive/CTD", "/ctdcast-no-such/x"]
+)
+def test_output_folder_on_a_missing_drive_is_an_error(folder):
+    assert output_folder_problem(Path(folder))[0] == "error"
+
+
+def test_stage_folder_is_not_created_on_an_unmounted_drive(monkeypatch, tmp_path):
+    import ctdcast.paths as paths_mod
+
+    mount_folder = tmp_path / "mnt"
+    mount_point = mount_folder / "ship"
+    mount_point.mkdir(parents=True)
+    monkeypatch.setattr(paths_mod, "MOUNT_FOLDERS", (mount_folder.as_posix(),))
+    with pytest.raises(FileNotFoundError, match="is the drive mounted"):
+        stage_dir(mount_point / "SHIPDRIVE" / "CTD" / "ctdcast", 1, create=True)
+    assert not any(mount_point.iterdir())
 
 
 def _stage1_from_drive(drive: Path, cfg: Path) -> xr.Dataset:

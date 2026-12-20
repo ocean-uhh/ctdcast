@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from ctdcast.cli._deprecate import DeprecatedAlias, warn_deprecated
-from ctdcast.config.loader import load_config
+from ctdcast.config.loader import load_cruise_config
 
 
 def run_ladcp_pipeline(
@@ -227,7 +227,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"Config file not found: {cfg_path}", file=sys.stderr)
         return 1
 
-    cfg = load_config(cfg_path)
+    cfg = load_cruise_config(cfg_path)
 
     data = cfg.get("data") or {}
 

@@ -403,7 +403,7 @@ class TestValidate:
         cfg_path = self._write_cfg(tmp_path, data={"nc_dir": str(root)})
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 0
-        assert "will create it" in capsys.readouterr().out
+        assert "the first run creates 3 folder(s)" in capsys.readouterr().out
 
     def test_missing_nc_dir_key_returns_error(self, tmp_path):
         p = tmp_path / "config.yaml"
