@@ -12,17 +12,14 @@ toolkit:
   voltage and the corrected temperature, salinity and pressure of its line, with the tau and
   hysteresis corrections of Sea-Bird Application Note 64-3.
 
-**Where this diverges from seabirdscientific (3.1.1).**  The tau and hysteresis corrections are
-computed here (:func:`sbe43_dvdt`, :func:`sbe43_hysteresis`, :func:`sbe43_tau_term`) and folded
-into the voltage, and ``convert_sbe43_oxygen`` is then called with both of its corrections off.
-Two reasons: speed (seabirdscientific fits a regression per scan for dV/dt, about 11 s on a
-3000 dbar cast; the same least-squares slope as a convolution agrees to 1e-12 V/s in
-milliseconds), and the hysteresis recursion (seabirdscientific feeds the *corrected* previous
-voltage where Application Note 64-3 uses the *uncorrected* one; the two differ by a few µmol/kg
-at depth).  The divergence is recorded on every derived variable (``oxygen_hysteresis_method``)
-and should be removed once seabirdscientific matches Application Note 64-3: call
-``convert_sbe43_oxygen`` with ``apply_tau_correction`` and ``apply_hysteresis_correction`` on
-again, and drop the three functions.
+**Computed here, not in seabirdscientific.**  The tau and hysteresis corrections are computed
+here (:func:`sbe43_dvdt`, :func:`sbe43_hysteresis`, :func:`sbe43_tau_term`) and folded into the
+voltage, and ``convert_sbe43_oxygen`` is then called with both of its corrections off, for speed:
+seabirdscientific fits a regression per scan for dV/dt, about 11 s on a 3000 dbar cast; the same
+least-squares slope as a convolution agrees to 1e-12 V/s in milliseconds.  The result equals
+``convert_sbe43_oxygen`` with both corrections on to 1e-9 µmol/kg from seabirdscientific 3.1.4,
+whose hysteresis recursion follows Application Note 64-3 (3.1.0 to 3.1.2 fed back the corrected
+previous voltage); ``test_sbe43_oxygen_matches_seabirdscientific`` guards this.
 
 Every step records its parameters on the variable it changed and in ``history``, so the correction
 is reconstructable from the output file alone.  A step that cannot apply to a cast (the data is
@@ -749,12 +746,12 @@ def apply_corrections(
 # --- SBE 43 oxygen -------------------------------------------------------------------------
 
 
-# --- SBE 43 corrections: diverges from seabirdscientific until it matches AN 64-3 ---------------
+# --- SBE 43 corrections: AN 64-3, as seabirdscientific >= 3.1.4, computed here for speed -------
 #: What the ``oxygen_hysteresis_method`` attribute records, so a reader of the file knows which
 #: recursion was used.
 SBE43_HYSTERESIS_METHOD = (
     "Sea-Bird Application Note 64-3: Oxnew(i) = (Ox(i) + Oxnew(i-1)*C*D - Ox(i-1)*C)/D, "
-    "Ox(i-1) uncorrected (seabirdscientific 3.1.1 uses the corrected value)"
+    "Ox(i-1) uncorrected"
 )
 
 

@@ -391,10 +391,6 @@ in the output file, and shown on the cast page.
        seabirdscientific's rule would have dropped whole — by variable
        (``bin_average_partly_flagged``); the run warns; the cast page shows an amber *binavg*
        row.
-   * - **SBE 43 oxygen** (stage 3)
-     - ``seabirdscientific`` 3.1.1 feeds the corrected previous voltage back into the
-       hysteresis correction; Application Note 64-3 uses the uncorrected one.
-     - Follows the application note (``oxygen_hysteresis_method`` on each oxygen variable).
    * - **Wild Edit** (stage 3)
      - On a block where a channel sits at one or two A/D levels, SBE Data Processing marks the
        whole block when ``mindelta`` is 0; ``seabirdscientific`` marks only the values off the

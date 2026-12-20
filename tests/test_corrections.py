@@ -802,11 +802,9 @@ def test_sbe43_dvdt_matches_seabirdscientific(slice2):
     np.testing.assert_allclose(sbe43_dvdt(v, 2.0, 1 / 24), theirs, rtol=0, atol=1e-10)
 
 
-def test_sbe43_oxygen_differs_from_seabirdscientific_only_in_the_hysteresis(slice2):
-    """Remerge guard: with seabirdscientific's recursion swapped in, the result is theirs."""
+def test_sbe43_oxygen_matches_seabirdscientific(slice2):
+    """Remerge guard: tau and hysteresis as seabirdscientific (>=3.1.4) applies them."""
     from seabirdscientific import conversion as sbs_conversion
-
-    import ctdcast.processors.corrections as corr
 
     (v, t, p, s), coefs, _ = _o2_inputs(slice2)
     v, t, p, s = (a[:600] for a in (v, t, p, s))
@@ -814,23 +812,8 @@ def test_sbe43_oxygen_differs_from_seabirdscientific_only_in_the_hysteresis(slic
         v, t, p, s, coefs, apply_tau_correction=True, apply_hysteresis_correction=True,
         window_size=2.0, sample_interval=1 / 24, units="umol/kg",
     )  # fmt: skip
-
-    def sbs_recursion(volts, pressure, c, interval):
-        out = np.asarray(volts, dtype=float).copy()
-        cc = np.exp(-interval / c.h3)
-        for i in range(1, out.size):
-            d = 1 + c.h1 * (np.exp(pressure[i] / c.h2) - 1)
-            x, prev = out[i] + c.v_offset, out[i - 1] + c.v_offset
-            out[i] = ((x + prev * cc * d) - prev * cc) / d - c.v_offset
-        return out
-
-    real = corr.sbe43_hysteresis
-    corr.sbe43_hysteresis = sbs_recursion
-    try:
-        ours_sbs_form = corr.sbe43_oxygen(v, t, p, s, coefs, 2.0, 1 / 24)
-    finally:
-        corr.sbe43_hysteresis = real
-    np.testing.assert_allclose(ours_sbs_form, theirs, rtol=0, atol=1e-9)
+    ours = sbe43_oxygen(v, t, p, s, coefs, 2.0, 1 / 24)
+    np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-9)
 
 
 def test_sbe43_hysteresis_is_application_note_64_3(slice2):
