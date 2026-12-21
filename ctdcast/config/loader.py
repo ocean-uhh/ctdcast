@@ -142,19 +142,21 @@ def load_cruise_config(
 ) -> dict[str, Any]:
     """Read a cruise config, with every data path absolute, and a paths file if given.
 
-    A relative path in the config's ``data:`` block (the keys of
-    :data:`ctdcast.paths.DATA_KEYS` and the cast groupings file), ``output.dir`` or
-    ``cruise_info.institutions_file`` is relative to the config file's folder, and ``~`` is
-    expanded. A paths file (:class:`ctdcast.paths.Paths`) supplies the paths the config leaves
-    out, under the config's own key names, so every command reads one ``data:`` mapping
-    whichever file a path came from. Symlinks are kept, not followed, in both files.
+    The paths file (:class:`ctdcast.paths.Paths`) supplies the data paths, under the
+    config's own key names, so every command reads one ``data:`` mapping. Without
+    *paths_file*, ``<config stem>.paths.yaml`` beside the config is read when it exists.
+    A data path may instead be written in the config (a key of
+    :data:`ctdcast.paths.DATA_KEYS`), but not in both. A relative path in
+    the config (those keys, the cast groupings file, ``cruise_info.institutions_file``) is
+    relative to the config file's folder, and ``~`` is expanded. Symlinks are kept, not
+    followed, in both files.
 
     Parameters
     ----------
     path : path-like
         The cruise config.
     paths_file : path-like, optional
-        The paths file.
+        The paths file; default ``<config stem>.paths.yaml`` beside the config, if any.
 
     Returns
     -------
@@ -169,9 +171,18 @@ def load_cruise_config(
     FileNotFoundError
         When either file does not exist.
     """
-    from ctdcast.paths import CONFIG_FILE_KEYS, DATA_KEYS, Paths, absolute, resolve_path
+    from ctdcast.paths import (
+        CONFIG_FILE_KEYS,
+        DATA_KEYS,
+        Paths,
+        absolute,
+        paths_file_beside,
+        resolve_path,
+    )
 
     cfg_path = absolute(path)
+    if paths_file is None:
+        paths_file = paths_file_beside(cfg_path)
     cfg = copy.deepcopy(load_config(cfg_path))
     base = cfg_path.parent
     for name in ("data", "output", "cruise_info"):

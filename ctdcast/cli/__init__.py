@@ -14,6 +14,7 @@ from . import fit as _fit
 from . import init as _init
 from . import inspect as _inspect
 from . import list as _list
+from . import paths as _paths_cmd
 from . import process as _process
 from . import report as _report
 from . import run as _run
@@ -21,13 +22,16 @@ from . import validate as _validate
 
 _EPILOG = """
 Typical mid-cruise workflow:
-  ctdcast init                                  write a template config.yaml
+  ctdcast init                                  write config.yaml + config.paths.yaml
   ctdcast validate config.yaml                  check the config before a run
   ctdcast process config.yaml --stage 1         raw → per-cast netCDF (CTD + LADCP)
   ctdcast process config.yaml --stage 2 3       soak/deck flags, QC + calibration
   ctdcast process config.yaml --stage profiles  compile profiles.nc (+ ladcp_profiles.nc)
   ctdcast report config.yaml                    generate HTML reports
   ctdcast run config.yaml                       every stage, then the HTML
+
+config.paths.yaml beside config.yaml says where the data are; it is read without
+--paths.  'ctdcast paths config.yaml' prints one from an older config's data paths.
 
 Run 'ctdcast <command> --help' for command-specific options.
 """
@@ -65,6 +69,7 @@ def main() -> None:
     _clock.build_parser(subparsers)
     _fit.build_parser(subparsers)
     _list.build_parser(subparsers)
+    _paths_cmd.build_parser(subparsers)
 
     from ctdcast.cli._paths import move_paths_file
 

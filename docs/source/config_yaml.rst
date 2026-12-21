@@ -22,7 +22,8 @@ only the second kind is safe to delete and regenerate:
 
 A relative path in this block, in ``output.dir`` or in ``cruise_info.institutions_file``, is
 relative to the config file's folder,
-and ``~`` is expanded.  The paths may instead come from a paths file; see :ref:`paths_file`.
+and ``~`` is expanded.  The paths may instead come from a paths file, the recommended form,
+which ``ctdcast init`` writes (see :ref:`paths_file`).  ``groupings_yaml`` stays here.
 
 A cruise's raw CTD input is either its CNV files (``cnv_dir``) or its raw SBE 911plus
 ``.hex`` files (``hex_dir``), never both: ``ctd_raw_format`` names which one stage 1
@@ -117,8 +118,9 @@ Paths file (``<project>.paths.yaml``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A paths file says where the data are, so the cruise config can say only how to process them.
-Every command that reads data takes it as ``--paths FILE``, or as the first argument before the
-config::
+``ctdcast init`` writes one beside the config.  A file named ``<config stem>.paths.yaml`` beside
+the config (``msm142.paths.yaml`` for ``msm142.yaml``) is read without being named.  Any other
+paths file is given as ``--paths FILE``, or anywhere after the command::
 
     ctdcast run msm142.paths.yaml config/ctd/msm142.yaml
     ctdcast run config/ctd/msm142.yaml --paths msm142.paths.yaml

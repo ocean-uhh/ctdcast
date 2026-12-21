@@ -5,8 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-#: A paths file is recognised by this suffix when it is given where the config goes.
-PATHS_FILE_SUFFIX = ".paths.yaml"
+from ctdcast.paths import PATHS_FILE_SUFFIX
 
 
 def add_paths_argument(parser: argparse.ArgumentParser) -> None:

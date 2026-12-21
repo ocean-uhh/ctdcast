@@ -97,8 +97,10 @@ with a copy button, followed by each module's fields as the header records them:
 ctdcast init
 --------------
 
-Write a commented template ``config.yaml`` (and optionally auto-detect
-sections/timeseries groups from ``profiles.nc``) in the target directory.
+Write a commented template ``config.yaml`` and its paths file ``config.paths.yaml``
+(and optionally auto-detect sections/timeseries groups from ``profiles.nc``) in the
+target directory.  For ``dest`` ending ``.yaml`` the paths file is
+``<dest stem>.paths.yaml``.
 
 .. code-block:: text
 
@@ -145,11 +147,31 @@ config, or in the config's directory).  Review and rename to
 
 **Examples**::
 
-   ctdcast init                          # write config.yaml in current directory
+   ctdcast init                          # write config.yaml and config.paths.yaml here
    ctdcast init /data/cruise/
    ctdcast init --sections               # also write a template ctd_groupings.yaml
    ctdcast init --interactive config.yaml --force   # guided setup with auto-detection
    ctdcast init --auto-section config.yaml --force  # re-detect sections only
+
+----
+
+ctdcast paths
+-------------
+
+Print the paths file a cruise config's data paths become (see :ref:`paths_file`).  The
+values are copied as written; the config is not changed, and the keys to delete from it are
+printed to stderr.  ``--block`` puts the entries under ``ctdcast:``, for a paths file shared
+with other tools.
+
+.. code-block:: text
+
+   ctdcast paths config [-o FILE] [--force] [--block]
+
+**Examples**::
+
+   ctdcast paths msm142.yaml
+   ctdcast paths msm142.yaml -o msm142.paths.yaml
+   ctdcast paths config/ctd/msm142.yaml --block
 
 ----
 

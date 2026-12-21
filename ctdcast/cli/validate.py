@@ -118,9 +118,9 @@ def run(args: argparse.Namespace) -> int:
 
     # Required keys
     if not (data.get("ctd_root") or data.get("nc_dir")):
-        errors.append("data.ctd_root is missing or blank")
+        errors.append("proc_dir (paths file) is missing or blank")
     if not output.get("dir"):
-        errors.append("output.dir is missing or blank")
+        errors.append("report_dir (paths file) is missing or blank")
 
     # Resolved by the same function the processors use, so validate cannot
     # green-light a config that `process` would read differently.

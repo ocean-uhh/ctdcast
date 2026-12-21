@@ -71,6 +71,10 @@ PATHS_FIELDS: dict[str, str] = {k.paths_key: k.config_key for k in DATA_KEYS}
 #: Config keys that name a file but are not data (the cast groupings), resolved the same way.
 CONFIG_FILE_KEYS: tuple[str, ...] = ("groupings_yaml", "section_yaml")
 
+#: A paths file's name ends with this; ``<config stem>.paths.yaml`` beside a config is read
+#: with it.
+PATHS_FILE_SUFFIX = ".paths.yaml"
+
 #: The block a shared paths file keeps ctdcast's keys in.
 BLOCK = "ctdcast"
 
@@ -178,6 +182,48 @@ class Paths:
             for f in fields(self)
             if getattr(self, f.name) is not None
         }
+
+
+def paths_file_beside(config: Path | str) -> Path | None:
+    """Return ``<config stem>.paths.yaml`` beside *config* when it exists.
+
+    Parameters
+    ----------
+    config : str or pathlib.Path
+        A cruise config.
+
+    Returns
+    -------
+    pathlib.Path or None
+        The paths file, or ``None``.
+    """
+    config = Path(config)
+    beside = config.with_name(f"{config.stem}{PATHS_FILE_SUFFIX}")
+    return beside if beside.is_file() else None
+
+
+def paths_text(entries: dict[str, str], header: str = "") -> str:
+    """Return a paths file's text: *entries* in :data:`DATA_KEYS` order, one per line.
+
+    Parameters
+    ----------
+    entries : dict of str to str
+        Paths-file key -> path as it should be written.
+    header : str, optional
+        Comment lines (each starting ``#``) put at the top.
+
+    Returns
+    -------
+    str
+        YAML text; an empty mapping (``{}``) when *entries* is empty.
+    """
+    import yaml
+
+    ordered = {
+        k.paths_key: entries[k.paths_key] for k in DATA_KEYS if k.paths_key in entries
+    }
+    body = yaml.safe_dump(ordered, sort_keys=False) if ordered else "{}\n"
+    return f"{header}{body}"
 
 
 def absolute(path: Path | str) -> Path:
