@@ -129,7 +129,12 @@ testpaths = ["tests"]
 # -- 300 s clears them while still catching a true (unbounded) hang.
 addopts = "--cov=ctdcast --cov-report=term-missing --timeout=300 --timeout-method=thread"
 markers = ["slow: marks tests as slow integration tests (deselect with '-m not slow')"]
-filterwarnings = ["ignore::RuntimeWarning:importlib"]
+filterwarnings = [
+    "ignore::RuntimeWarning:importlib",
+    # A test config with a data path in it fails, so the suite's own configs stay on the paths
+    # file; tests of the deprecation catch the warning with pytest.warns.
+    "error:config. .(data|output)\\.:DeprecationWarning",
+]
 
 [tool.coverage.run]
 source = ["ctdcast"]

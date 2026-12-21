@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Paths file (`<project>.paths.yaml`, `ctdcast.Paths`): where the data are, read with `--paths` or from `<config stem>.paths.yaml` beside the config; relative paths are relative to the file (#74).
-- `ctdcast init` writes a paths file beside the config, and `ctdcast paths <config>` prints the paths file a config's paths become.
+- `ctdcast init` writes a paths file beside the config, and `ctdcast paths <config>` prints the paths file a config's paths become (#75).
 - Stage 1 reads raw SBE 911plus `.hex` with its `.xmlcon` at the native scan rate, through `seabirdscientific` (`data.hex_dir`, `data.ctd_raw_format`) (#65).
 - `readers.xmlcon` and `readers.hex` (`read_hex`, `time_anchor`, `check_bottle_log`) (#65).
 - Cast page header: *Raw input* names the file(s) and format the cast was read from (#65).
@@ -68,10 +68,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Deprecated
 
+- Data paths in a config's `data:` block and `output.dir`: give them in the paths file (`ctdcast paths <config>`); no longer read from 0.7.0.
 - `processing.preferred_pair`, `preferred_oxygen`, `clock`, `qc` and `calibration.conductivity_slope` warn until the next release; use the top-level blocks and `data_processing.slope_offset` (#68).
 
 ### Fixed
 
+- Stage and profile files open without xarray's `decode_timedelta` FutureWarning for CNV columns such as `timeQ` and `timeY`.
+- `convert --ladcp` reads the LADCP root from `ladcp_root` or the paths file's `ladcp_proc_dir`, not only `ladcp_nc`.
 - Require `seabirdscientific>=3.1.4`, whose SBE 43 hysteresis now matches ctdcast's (Application Note 64-3).
 
 ---

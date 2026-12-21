@@ -68,3 +68,44 @@ def hex_stage2(tmp_path_factory):
     path = next((tmp / "ctd" / "stage2").glob("*.nc"))
     with xr.open_dataset(path, engine="netcdf4") as ds:
         return ds.load()
+
+
+def write_cruise(path: Path, cfg: dict) -> Path:
+    """Write a cruise config at *path*, its data paths moved to ``<stem>.paths.yaml`` beside it.
+
+    Tests describe a cruise as one dict, as configs were written before the paths file; the data
+    paths in it (``data.ctd_root``, ``output.dir``, ...) go to the paths file under their
+    paths-file names, so the config read back is the config a user writes today.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Where to write the config.
+    cfg : dict
+        The config, data paths included.
+
+    Returns
+    -------
+    pathlib.Path
+        *path*.
+    """
+    import copy
+
+    import yaml
+
+    from ctdcast.cli.paths import config_paths
+    from ctdcast.paths import paths_text
+
+    entries, moved = config_paths(cfg)
+    rest = copy.deepcopy(cfg)
+    for dotted in moved:
+        block, key = dotted.split(".", 1)
+        rest[block].pop(key, None)
+        if not rest[block]:
+            del rest[block]
+    path.write_text(yaml.safe_dump(rest), encoding="utf-8")
+    if entries:
+        path.with_name(f"{path.stem}.paths.yaml").write_text(
+            paths_text(entries), encoding="utf-8"
+        )
+    return path

@@ -10,6 +10,10 @@ from typing import Any
 
 import yaml
 
+#: The release that stops reading data paths written in a cruise config (each key of
+#: :data:`ctdcast.paths.DATA_KEYS`, and ``output.dir``); they go in the paths file.
+CONFIG_PATHS_REMOVED_IN = "0.7.0"
+
 
 class ConfigError(ValueError):
     """A YAML file ctdcast reads could not be used as written; the message says where and why."""
@@ -145,8 +149,9 @@ def load_cruise_config(
     The paths file (:class:`ctdcast.paths.Paths`) supplies the data paths, under the
     config's own key names, so every command reads one ``data:`` mapping. Without
     *paths_file*, ``<config stem>.paths.yaml`` beside the config is read when it exists.
-    A data path may instead be written in the config (a key of
-    :data:`ctdcast.paths.DATA_KEYS`), but not in both. A relative path in
+    A data path still written in the config (a key of :data:`ctdcast.paths.DATA_KEYS`)
+    warns, and is read until :data:`CONFIG_PATHS_REMOVED_IN`; giving it in both files is an
+    error. A relative path in
     the config (those keys, the cast groupings file, ``cruise_info.institutions_file``) is
     relative to the config file's folder, and ``~`` is expanded. Symlinks are kept, not
     followed, in both files.
@@ -163,6 +168,11 @@ def load_cruise_config(
     dict
         The config, with those paths absolute (as strings).
 
+    Warns
+    -----
+    DeprecationWarning
+        For each data path written in the config.
+
     Raises
     ------
     ConfigError
@@ -171,6 +181,7 @@ def load_cruise_config(
     FileNotFoundError
         When either file does not exist.
     """
+    from ctdcast.config.layout import _deprecated
     from ctdcast.paths import (
         CONFIG_FILE_KEYS,
         DATA_KEYS,
@@ -201,6 +212,14 @@ def load_cruise_config(
     for key in DATA_KEYS:
         block, name = _place(key.config_key)
         for spelled in (name, *key.aliases):
+            if blocks[block].get(spelled) is not None:
+                _deprecated(
+                    f"{block}.{spelled}",
+                    key.paths_key,
+                    removed_in=CONFIG_PATHS_REMOVED_IN,
+                    where=" in the paths file (`ctdcast paths <config>` prints one)",
+                    stacklevel=3,
+                )
             _resolve(block, spelled)
     for name in CONFIG_FILE_KEYS:
         _resolve("data", name)

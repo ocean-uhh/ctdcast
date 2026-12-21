@@ -45,11 +45,30 @@ _MOVED_UNRELEASED = {
 }
 
 
-def _deprecated(old: str, new: str) -> None:
+def _deprecated(
+    old: str,
+    new: str,
+    removed_in: str = "the next release",
+    where: str = "",
+    stacklevel: int = 4,
+) -> None:
+    """Warn that the config key *old* is deprecated in favour of *new*.
+
+    Parameters
+    ----------
+    old, new : str
+        The deprecated key and its replacement, as dotted paths.
+    removed_in : str, optional
+        The release that stops reading *old*.
+    where : str, optional
+        Where *new* goes when that is not the config itself, e.g. `` in the paths file``.
+    stacklevel : int, optional
+        Passed to :func:`warnings.warn`.
+    """
     warnings.warn(
-        f"config: `{old}` is deprecated and will be removed in the next release; use `{new}`.",
+        f"config: `{old}` is deprecated and will be removed in {removed_in}; use `{new}`{where}.",
         DeprecationWarning,
-        stacklevel=4,
+        stacklevel=stacklevel,
     )
 
 

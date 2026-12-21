@@ -49,5 +49,5 @@ def read(cnv_path: Path, *, backend: str = "seasenselib") -> xr.Dataset:
         # Load into memory AND close the file handle before the TemporaryDirectory is removed:
         # `.load()` reads the data but leaves the netCDF4 store open, and on Windows an open
         # handle blocks the cleanup unlink (WinError 32).  The context manager closes it.
-        with xr.open_dataset(nc_path, engine="netcdf4") as ds:
+        with xr.open_dataset(nc_path, engine="netcdf4", decode_timedelta=False) as ds:
             return ds.load()

@@ -195,7 +195,7 @@ def read_processing_tables(profiles_path: Path) -> dict[str, Any]:
         ``(stage, title, [StepRows])`` in processing order.
     """
     meta: dict[str, Any] = {"filename": Path(profiles_path).name, "stages": []}
-    with xr.open_dataset(profiles_path, engine="netcdf4") as ds:
+    with xr.open_dataset(profiles_path, engine="netcdf4", decode_timedelta=False) as ds:
         direction = (
             ds["cast_direction"].values.astype(str)
             if "cast_direction" in ds.variables

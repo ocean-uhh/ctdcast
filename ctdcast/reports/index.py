@@ -1221,7 +1221,7 @@ def _make_clock_section(
     first_stages = groups[min(groups)]
     caption_path = first_stages.get(1, first_stages[min(first_stages)])
     caption: dict[str, Any] = {}
-    ds = xr.open_dataset(caption_path, engine="netcdf4")
+    ds = xr.open_dataset(caption_path, engine="netcdf4", decode_timedelta=False)
     try:
         start = parse_start_time(
             header_from_raw_metadata(ds.attrs.get("raw_metadata")) or ""

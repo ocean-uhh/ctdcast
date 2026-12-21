@@ -32,7 +32,9 @@ def run_ladcp_pipeline(
     from ctdcast.processors.ladcp import run_compile, run_convert
 
     ladcp_dir = Path(data["ladcp_dir"]) if data.get("ladcp_dir") else None
-    ladcp_nc_dir = Path(data["ladcp_nc"]) if data.get("ladcp_nc") else None
+    # `ladcp_root` (or `ladcp_proc_dir` in a paths file) first; `ladcp_nc` is its old spelling.
+    _root = data.get("ladcp_root") or data.get("ladcp_nc")
+    ladcp_nc_dir = Path(_root) if _root else None
     ladcp_profiles_path = (
         Path(data["ladcp_profiles_nc"]) if data.get("ladcp_profiles_nc") else None
     )
@@ -47,7 +49,7 @@ def run_ladcp_pipeline(
         return 0  # nothing configured — silently skip during a full run
     if not (ladcp_nc_dir and ladcp_profiles_path):
         msg = (
-            "data.ladcp_nc and data.ladcp_profiles_nc are required to build "
+            "data.ladcp_root and data.ladcp_profiles_nc are required to build "
             "ladcp_profiles.nc."
         )
         if required:

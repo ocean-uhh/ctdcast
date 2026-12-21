@@ -180,7 +180,9 @@ def run(args: argparse.Namespace) -> int:
                 try:
                     import xarray as xr
 
-                    with xr.open_dataset(nc_files[0], engine="netcdf4"):
+                    with xr.open_dataset(
+                        nc_files[0], engine="netcdf4", decode_timedelta=False
+                    ):
                         pass
                     print(f"  first cast opens ok: {nc_files[0].name}")
                 except Exception as exc:  # noqa: BLE001
@@ -409,7 +411,7 @@ def _read_catalog_by_cast(nc_dir: Path, warnings: list[str]) -> dict[int, list[d
     per_identity: list[tuple[tuple[int, str], list[dict]]] = []
     for cast_id, path, _stage in select_best_available(nc_dir):
         try:
-            with xr.open_dataset(path, engine="netcdf4") as ds:
+            with xr.open_dataset(path, engine="netcdf4", decode_timedelta=False) as ds:
                 records = read_cast_sensor_catalog(ds)
         except Exception as exc:  # noqa: BLE001  # I/O boundary: skip, do not fail validate
             warnings.append(f"could not read sensor catalog from {path.name}: {exc}")
