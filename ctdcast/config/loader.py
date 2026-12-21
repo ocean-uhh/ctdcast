@@ -149,7 +149,7 @@ def load_config(path: Path | str) -> dict[str, Any]:
     return data
 
 
-def load_cruise_config(
+def load_cruise_config(  # noqa: C901  # complexity 16; to split
     path: Path | str, paths_file: Path | str | None = None
 ) -> dict[str, Any]:
     """Read a cruise config, with every data path absolute, and a paths file if given.
@@ -229,6 +229,12 @@ def load_cruise_config(
                 stacklevel=2,
             )
         _resolve(block, name)
+    if "section_yaml" in blocks["data"]:
+        msg = (
+            f"{cfg_path}: data.section_yaml was removed in 0.5.0; rename it to "
+            "`groupings_yaml`."
+        )
+        raise ConfigError(msg)
     for name in CONFIG_FILE_KEYS:
         _resolve("data", name)
     _resolve("cruise_info", "institutions_file")
@@ -261,29 +267,13 @@ def _place(config_key: str) -> tuple[str, str]:
     return block or "data", name
 
 
-def warn_section_yaml_deprecated() -> None:
-    """Warn that ``section_yaml`` is deprecated in favour of ``groupings_yaml``.
-
-    The single notice for the config-key spelling and the ``report()`` / ``init`` parameter
-    spelling, so every entry point that still honours ``section_yaml`` emits the same
-    ``DeprecationWarning`` naming the replacement and the removal version (0.5.0).
-    """
-    warnings.warn(
-        "`section_yaml` is deprecated and will be removed in 0.5.0; use `groupings_yaml` "
-        "(the file holds both sections: and timeseries:).",
-        DeprecationWarning,
-        stacklevel=3,
-    )
-
-
 def groupings_path(data: dict[str, Any] | None) -> Path | None:
     """Return the groupings YAML named by a config ``data:`` block.
 
     The file defines two kinds of cast group -- ``sections:`` (transects plotted
     against distance) and ``timeseries:`` (repeat stations plotted against time)
     -- so ``groupings_yaml`` is the key, and ``ctd_groupings.yaml`` the
-    conventional filename. ``section_yaml`` named only half of what the file
-    does; it stays accepted, with a ``DeprecationWarning``, until 0.5.0.
+    conventional filename.
 
     Parameters
     ----------
@@ -293,13 +283,9 @@ def groupings_path(data: dict[str, Any] | None) -> Path | None:
     Returns
     -------
     Path or None
-        The path, or ``None`` when neither key is set.
+        The path, or ``None`` when the key is not set.
     """
-    d = data or {}
-    value = d.get("groupings_yaml")
-    if value is None and d.get("section_yaml"):
-        warn_section_yaml_deprecated()
-        value = d.get("section_yaml")
+    value = (data or {}).get("groupings_yaml")
     return Path(str(value)) if value else None
 
 

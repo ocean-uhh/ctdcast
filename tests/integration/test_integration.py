@@ -74,7 +74,7 @@ def profiles_nc(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def section_yaml_path(tmp_path_factory):
+def groupings_yaml_path(tmp_path_factory):
     """Write the fixture section YAML to a temp file."""
     p = tmp_path_factory.mktemp("yaml") / "ctd_sections.yaml"
     p.write_text(_SECTION_YAML, encoding="utf-8")
@@ -95,7 +95,7 @@ class TestStationLadcp:
         )
         assert out is not None and out.exists()
         html = out.read_text(encoding="utf-8")
-        assert 'id="s-ladcp"' not in html, "LADCP section present despite no ladcp_dir"
+        assert 'id="velocity"' not in html, "LADCP section present despite no ladcp_dir"
 
     def test_with_ladcp_has_ladcp_section(self, tmp_path, all_meta):
         out = generate_station_page(
@@ -103,7 +103,7 @@ class TestStationLadcp:
         )
         assert out is not None and out.exists()
         html = out.read_text(encoding="utf-8")
-        assert 'id="s-ladcp"' in html, (
+        assert 'id="velocity"' in html, (
             "LADCP section missing despite ladcp_dir supplied"
         )
 
@@ -147,7 +147,7 @@ class TestStationSensorTable:
         )
         assert out is not None and out.exists()
         html = out.read_text(encoding="utf-8")
-        assert 'id="s-ladcp"' in html
+        assert 'id="velocity"' in html
         assert _no_external_resources(html) == []
 
 
@@ -296,13 +296,13 @@ class TestFullReport:
     """Drive report end-to-end with section + timeseries YAML."""
 
     def test_generates_all_station_pages(
-        self, tmp_path, section_yaml_path, profiles_nc
+        self, tmp_path, groupings_yaml_path, profiles_nc
     ):
         report(
             _NC,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             ladcp_dir=_LADCP,
             force=True,
         )
@@ -310,32 +310,34 @@ class TestFullReport:
             p = tmp_path / "casts" / f"cast_{cast_num:03d}.html"
             assert p.exists(), f"Missing cast page: {p.name}"
 
-    def test_generates_section_page(self, tmp_path, section_yaml_path, profiles_nc):
+    def test_generates_section_page(self, tmp_path, groupings_yaml_path, profiles_nc):
         report(
             _NC,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             force=True,
         )
         assert (tmp_path / "sections" / "section_KO.html").exists()
 
-    def test_generates_timeseries_page(self, tmp_path, section_yaml_path, profiles_nc):
+    def test_generates_timeseries_page(
+        self, tmp_path, groupings_yaml_path, profiles_nc
+    ):
         report(
             _NC,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             force=True,
         )
         assert (tmp_path / "timeseries" / "timeseries_Triangle.html").exists()
 
-    def test_generates_index_pages(self, tmp_path, section_yaml_path, profiles_nc):
+    def test_generates_index_pages(self, tmp_path, groupings_yaml_path, profiles_nc):
         report(
             _NC,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             force=True,
         )
         for name in (
@@ -347,7 +349,7 @@ class TestFullReport:
             assert (tmp_path / name).exists(), f"Missing index page: {name}"
 
     def test_profiles_only_fallback_no_station_pages(
-        self, tmp_path, section_yaml_path, profiles_nc
+        self, tmp_path, groupings_yaml_path, profiles_nc
     ):
         """No per-cast files → cruise-level report from profiles.nc, no station pages.
 
@@ -360,7 +362,7 @@ class TestFullReport:
             empty_nc,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             force=True,
         )
         # Cruise-level (synthesis) pages are built from profiles.nc ...
@@ -376,13 +378,13 @@ class TestFullReport:
         assert 'href="casts/cast_' not in casts_html
 
     def test_no_external_resources_in_station(
-        self, tmp_path, section_yaml_path, profiles_nc
+        self, tmp_path, groupings_yaml_path, profiles_nc
     ):
         report(
             _NC,
             tmp_path,
             profiles_path=profiles_nc,
-            section_yaml=section_yaml_path,
+            groupings_yaml=groupings_yaml_path,
             ladcp_dir=_LADCP,
             force=True,
         )
@@ -390,7 +392,7 @@ class TestFullReport:
         assert _no_external_resources(html) == []
 
     def test_stations_only_no_yaml(self, tmp_path):
-        """report must work with no section_yaml (stations only)."""
+        """report must work with no groupings_yaml (stations only)."""
         report(
             _NC,
             tmp_path,

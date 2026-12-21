@@ -12,7 +12,6 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from ctdcast.reports._anchors import LEGACY_ANCHORS
 from ctdcast.reports._vendored.design_tokens import SLOTS
 from ctdcast.reports.section import SECTION_DEFAULT
 from ctdcast.reports.timeseries import (
@@ -43,12 +42,6 @@ def test_registry_ids_match_profile_references() -> None:
         if isinstance(p, str)
     }
     assert referenced <= set(TIMESERIES_PANELS)
-
-
-def test_section_ids_have_a_legacy_anchor_alias() -> None:
-    """D3: each section id is a LEGACY_ANCHORS target, so old #s-* links resolve."""
-    ids = {sec.id for sec in TIMESERIES_DEFAULT.entries}
-    assert ids <= set(LEGACY_ANCHORS.values())
 
 
 def test_shares_section_ids_with_section_page() -> None:

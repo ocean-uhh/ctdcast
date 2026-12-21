@@ -19,7 +19,7 @@ DOWN = "#0072B2"
 UP = "#D55E00"
 
 
-def draw_sbe_compare_fig(
+def draw_sbe_compare_fig(  # noqa: C901  # complexity 12; to split
     ours: xr.Dataset,
     ref: xr.Dataset,
     variables: list[str],

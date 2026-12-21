@@ -596,7 +596,7 @@ def _canonical_orcid(orcid: Any) -> str | None:  # noqa: ANN401  # possibly-malf
         return None
 
 
-def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str]]:
+def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str]]:  # noqa: C901  # complexity 49; to split
     """Validate the ``contributors``/``creator`` block of a cruise config.
 
     Returns ``(errors, warnings)``.  Errors are conditions that would produce a
@@ -946,7 +946,7 @@ def _cf_institution(
     return SEPARATOR.join(leads) if leads else None
 
 
-def contributor_attrs(
+def contributor_attrs(  # noqa: C901  # complexity 15; to split
     cruise_info: dict[str, Any], source: str | None = None
 ) -> dict[str, str]:
     """Build the netCDF global attributes describing people and institutions.

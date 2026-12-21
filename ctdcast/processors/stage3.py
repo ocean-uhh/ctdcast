@@ -56,7 +56,7 @@ from ctdcast.writers.dtypes import open_widened, widen_floats
 from ctdcast.writers.netcdf import write as _write_nc
 
 
-def stage3(
+def stage3(  # noqa: C901  # complexity 14; to split
     ds: xr.Dataset,
     cruise_cfg: dict | None = None,
     *,
@@ -457,7 +457,7 @@ def _build_preferred_composites(
                 )
 
 
-def run(
+def run(  # noqa: C901  # complexity 15; to split
     root: Path,
     *,
     force: bool = False,

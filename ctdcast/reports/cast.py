@@ -105,7 +105,7 @@ def _dec_to_ddm(deg: float, axis: str) -> str:
 __all__ = ["generate_station_page"]
 
 
-def generate_station_page(
+def generate_station_page(  # noqa: C901  # complexity 15; to split
     nc_path: Path,
     out_dir: Path,
     all_meta: list[dict[str, Any]],

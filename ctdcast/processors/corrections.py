@@ -273,7 +273,7 @@ def resolve_alignment(
     return None
 
 
-def resolve_cell_thermal_mass(
+def resolve_cell_thermal_mass(  # noqa: C901  # complexity 12; to split
     cfg: dict | None, var: str, cast_number: int | None
 ) -> tuple[float, float, str] | None:
     """Return the configured ``(alpha, tau_seconds, source)`` for conductivity *var*, or None.
@@ -574,7 +574,7 @@ def _skip(record: CorrectionRecord, ds: xr.Dataset, cast: str, message: str) -> 
     append_history(ds.attrs, message, stage="stage3")
 
 
-def apply_corrections(
+def apply_corrections(  # noqa: C901  # complexity 19; to split
     ds: xr.Dataset,
     cruise_cfg: dict | None,
     cast_number: int | None,
@@ -930,7 +930,7 @@ def _fill_marked(x: np.ndarray, marked: np.ndarray | None) -> np.ndarray:
     return out
 
 
-def derive_oxygen(
+def derive_oxygen(  # noqa: C901  # complexity 13; to split
     ds: xr.Dataset,
     cruise_cfg: dict | None = None,
     *,

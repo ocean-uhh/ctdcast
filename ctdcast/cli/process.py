@@ -198,7 +198,7 @@ Examples:
     return parser
 
 
-def run(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 15; to split
     """Execute ``ctdcast process``."""
     warn_deprecated(args)
     cfg_path: Path = args.config

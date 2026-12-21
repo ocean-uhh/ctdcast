@@ -288,7 +288,7 @@ def _ctm_line(rec: _CastRecord, settings: FitSettings) -> str:
     return " ".join(parts)
 
 
-def fit_cruise(
+def fit_cruise(  # noqa: C901  # complexity 22; to split
     root: Path,
     settings: FitSettings,
     *,

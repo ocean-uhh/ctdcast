@@ -1,6 +1,6 @@
 """Hidden deprecated-flag aliases shared across the CLI verbs.
 
-A renamed flag keeps its old spelling as a hidden alias for one release: the alias
+A renamed flag keeps its old spelling as a hidden alias until 0.6.0: the alias
 sets the canonical destination and records that the deprecated spelling was used, so
 the verb's ``run()`` can warn once via :func:`warn_deprecated`.  argparse cannot
 natively report which of several option strings sharing a destination was typed, so
@@ -46,8 +46,6 @@ def warn_deprecated(args: argparse.Namespace) -> None:
     """Emit a deprecation warning for each deprecated flag spelling used on this call."""
     for opt in getattr(args, "deprecated_flags", None) or []:
         repl = DEPRECATED_FLAGS.get(opt, "the new flag")
-        msg = (
-            f"{opt} is deprecated and will be removed in a future release; use {repl}."
-        )
+        msg = f"{opt} is deprecated and will be removed in 0.6.0; use {repl}."
         warnings.warn(msg, DeprecationWarning, stacklevel=2)
         print(f"warning: {msg}", file=sys.stderr)

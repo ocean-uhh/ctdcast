@@ -65,7 +65,7 @@ _OXYGEN_NOT_DECLARED = "line 1 shown (not declared)"
 _NO_CATALOG = "no sensor catalog"
 
 
-def _preferred_runs(
+def _preferred_runs(  # noqa: C901  # complexity 14; to split
     ds: xr.Dataset,
     downs: list[int],
     cast_num: np.ndarray,
@@ -159,7 +159,7 @@ def _preferred_runs(
     return runs
 
 
-def read_sensor_tables(profiles_path: Path) -> dict[str, Any]:
+def read_sensor_tables(profiles_path: Path) -> dict[str, Any]:  # noqa: C901  # complexity 18; to split
     """Read the sensor tables of *profiles_path* as plain data.
 
     Parameters

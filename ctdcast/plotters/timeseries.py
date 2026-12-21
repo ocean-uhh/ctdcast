@@ -120,7 +120,7 @@ def draw_clock_offset_fig(
     return fig
 
 
-def draw_timeseries_fig(
+def draw_timeseries_fig(  # noqa: C901  # complexity 15; to split
     ds_prof: xr.Dataset,
     var: str,
     label: str,  # noqa: ARG001 — full label retained for callers; figure shows units only

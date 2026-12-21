@@ -552,7 +552,7 @@ def _make_gebco_layers(
 __all__ = ["casts_map_context", "casts_map_payload", "generate_leaflet_map"]
 
 
-def generate_leaflet_map(
+def generate_leaflet_map(  # noqa: C901  # complexity 15; to split
     all_meta: list[dict[str, Any]],
     sections_cfg: dict[str, Any],
     out_dir: Path,

@@ -84,7 +84,7 @@ _MAP_SLOT = "third"
 _TS_SLOT = "third"
 
 
-def generate_timeseries_page(
+def generate_timeseries_page(  # noqa: C901  # complexity 14; to split
     ts_name: str,
     ts_cfg: dict,
     profiles_path: Path,

@@ -69,7 +69,7 @@ def _print_segments(segments: list) -> None:
         )
 
 
-def run(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 11; to split
     """Execute ``ctdcast clock``."""
     from ctdcast.analysis.clock import (
         classify_offsets,

@@ -8,7 +8,6 @@ The rendered index HTML is covered end-to-end by the golden/integration suite.
 
 from __future__ import annotations
 
-from ctdcast.reports._anchors import LEGACY_ANCHORS
 from ctdcast.reports._plots import RenderedPanel
 from ctdcast.reports.index import (
     INDEX_DEFAULT,
@@ -40,12 +39,6 @@ def test_registry_ids_match_profile_references() -> None:
         p for sec in INDEX_DEFAULT.entries for p in sec.panels if isinstance(p, str)
     }
     assert referenced <= set(INDEX_PANELS)
-
-
-def test_section_ids_have_a_legacy_anchor_alias() -> None:
-    """D3: each section id is a LEGACY_ANCHORS target, so old #s-* links resolve."""
-    ids = {sec.id for sec in INDEX_DEFAULT.entries}
-    assert ids <= set(LEGACY_ANCHORS.values())
 
 
 def test_ids_are_subset_of_section_page_ids() -> None:

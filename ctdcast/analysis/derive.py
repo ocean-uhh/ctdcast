@@ -549,7 +549,7 @@ def _sa_ct_p(
     return sa, ct, p, lat, lon
 
 
-def _derive_oxygen_saturation(ds: xr.Dataset) -> xr.Dataset:
+def _derive_oxygen_saturation(ds: xr.Dataset) -> xr.Dataset:  # noqa: C901  # complexity 12; to split
     """Derive ``oxygen_saturation`` per oxygen line, then select the composite by preference.
 
     Each oxygen line's saturation is computed from **its own line's** T/S (never the pair

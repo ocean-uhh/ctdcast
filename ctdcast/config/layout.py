@@ -49,7 +49,7 @@ def _deprecated(old: str, new: str) -> None:
     from ctdcast.config.loader import ConfigDeprecationWarning
 
     warnings.warn(
-        f"config: `{old}` is deprecated and will be removed in the next release; use `{new}`.",
+        f"config: `{old}` is deprecated and will be removed in 0.7.0; use `{new}`.",
         ConfigDeprecationWarning,
         stacklevel=4,
     )
@@ -75,7 +75,7 @@ def _ranges_value_to_use(decl: Any, where: str) -> Any:  # noqa: ANN401  # a con
     return out
 
 
-def processing_view(cfg: dict | None) -> dict:
+def processing_view(cfg: dict | None) -> dict:  # noqa: C901  # complexity 14; to split
     """Return the settings the stages read, from a config file of either layout.
 
     Parameters

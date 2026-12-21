@@ -56,6 +56,41 @@ folder, so the paths name the same folders.  Then delete the listed keys from th
 given in both files is an error.  For a paths file shared with other tools, ``--block`` prints
 the entries under ``ctdcast:``.
 
+Removed in 0.5.0
+----------------
+
+These warned from 0.4.0 or earlier.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Removed
+     - Use instead
+   * - ``ctdcast convert``
+     - ``ctdcast process --stage 1`` (was ``--ctd``), ``--stage profiles`` (was
+       ``--profiles``), ``--stage 1 profiles`` (was ``--ladcp``)
+   * - config ``data.section_yaml`` (now an error)
+     - ``data.groupings_yaml``
+   * - ``report(section_yaml=...)``
+     - ``report(groupings_yaml=...)``
+   * - ``ctdcast.config.sensors.sanitize_serial``
+     - ``ctdcast.config.sensors.serial_slug``
+   * - page anchors ``#s-overview``, ``#s-profiles``, ``#s-physics`` and the other ``#s-*``
+       aliases on report pages
+     - the section ids (``#overview``, ``#hydrography``, ...)
+
+Deprecated, with a removal version
+----------------------------------
+
+A deprecation warns from the release it first ships in and is removed two releases later.
+
+- The ``processing.*`` keys moved by 0.5.0 (``preferred_pair``, ``preferred_oxygen``,
+  ``clock``, ``qc``, ``calibration.conductivity_slope``): removed in 0.7.0.
+- Config data paths and ``output.dir`` (above): removed in 0.7.0.
+- The old CLI flag spellings (``--cast``, ``--stations`` and the rest): removed in 0.6.0.
+- ``ctdcast.plotters.plots`` and the ``fig_w`` / ``figw`` arguments: removed in 0.7.0.
+
 Do I need to reprocess?
 -----------------------
 

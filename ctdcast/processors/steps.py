@@ -294,7 +294,7 @@ def unapplied(data_processing: dict | None) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def validate_data_processing(data_processing: dict | None) -> None:
+def validate_data_processing(data_processing: dict | None) -> None:  # noqa: C901  # complexity 11; to split
     """Check the ``data_processing:`` block before any cast is processed.
 
     Every step's values are resolved for the default and for every cast named in a range, so a

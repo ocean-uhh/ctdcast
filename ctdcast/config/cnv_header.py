@@ -1703,7 +1703,7 @@ def applied_sbe_corrections(header_text: str) -> dict[str, object]:
     }
 
 
-def build_correction_ledger(header_text: str) -> dict[str, str | float]:
+def build_correction_ledger(header_text: str) -> dict[str, str | float]:  # noqa: C901  # complexity 12; to split
     """Build the stage-1 correction ledger from an SBE header.
 
     Records what was done to the cast before ctdcast read it, so a later stage does not

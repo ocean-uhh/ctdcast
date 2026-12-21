@@ -383,7 +383,7 @@ def _raw_metadata(
     )
 
 
-def read_hex(
+def read_hex(  # noqa: C901  # complexity 15; to split
     hex_path: Path | str,
     xmlcon_path: Path | str,
     *,

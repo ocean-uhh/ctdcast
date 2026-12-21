@@ -108,8 +108,8 @@ def test_station_has_position(station_html):
 
 
 def test_station_has_profiles_section(station_html):
-    # Physics/profiles section must be present (section id s-profiles)
-    assert "s-profiles" in station_html
+    # Hydrography section must be present (section id hydrography)
+    assert 'id="hydrography"' in station_html
 
 
 # --- LADCP integration -------------------------------------------------------

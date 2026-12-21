@@ -816,7 +816,7 @@ def _person_lines(person: dict[str, object], item_indent: str) -> list[str]:
     return lines
 
 
-def _format_contributors_yaml(
+def _format_contributors_yaml(  # noqa: C901  # complexity 11; to split
     contributors: list[dict[str, object]] | dict[str, list[dict[str, str]]] | None,
     institutions: list[dict[str, str]] | None = None,
 ) -> str:
@@ -927,7 +927,7 @@ def _resolve_output_path(initial: Path, force: bool) -> Path | None:
     return path
 
 
-def _run_interactive(args: argparse.Namespace) -> int:
+def _run_interactive(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 24; to split
     """Run the interactive init wizard; write config.yaml and a groupings draft.
 
     The config always records the user's intended production ``groupings_yaml``
@@ -961,10 +961,6 @@ def _run_interactive(args: argparse.Namespace) -> int:
                         _o.setdefault("dir", _v)
                     elif _target:
                         _d.setdefault(_target, _v)
-            if not _d.get("groupings_yaml") and _d.get("section_yaml"):
-                from ctdcast.config.loader import warn_section_yaml_deprecated
-
-                warn_section_yaml_deprecated()
             _ci = _cfg.get("cruise_info", {}) or {}
             _ex = {
                 # `ctd_root` first: that is what the wizard now writes.  `nc_dir`
@@ -976,12 +972,7 @@ def _run_interactive(args: argparse.Namespace) -> int:
                 "ladcp_dir": str(_d.get("ladcp_dir", "") or ""),
                 "ladcp_pattern": str(_d.get("ladcp_pattern", "") or ""),
                 "gebco_nc": str(_d.get("gebco_nc", "") or ""),
-                # `groupings_yaml` first: that is what the wizard now writes.
-                # `section_yaml` is the superseded spelling, kept so an older
-                # config still pre-fills rather than silently blanking.
-                "groupings_yaml": str(
-                    _d.get("groupings_yaml") or _d.get("section_yaml") or ""
-                ),
+                "groupings_yaml": str(_d.get("groupings_yaml", "") or ""),
                 "output_dir": str(_o.get("dir", "") or ""),
                 # `cruise_id` first: that is what the wizard now writes, so
                 # re-running against a config it generated must pre-fill from it.
@@ -1230,7 +1221,7 @@ def _run_interactive(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 
 
-def _detect_groups(
+def _detect_groups(  # noqa: C901  # complexity 27; to split
     profiles_path: Path,
     dx_section_km: float,
     max_section_casts: int = 25,

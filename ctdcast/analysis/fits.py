@@ -281,7 +281,7 @@ def median_speeds(cast: Cast, pmin: float = DEFAULT_ALIGN_PMIN) -> tuple[float, 
     return out[0], out[1]
 
 
-def alignment_cost(
+def alignment_cost(  # noqa: C901  # complexity 11; to split
     cast: Cast,
     residuals: np.ndarray = DEFAULT_RESIDUALS,
     *,

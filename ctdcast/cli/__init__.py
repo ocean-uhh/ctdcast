@@ -8,7 +8,6 @@ import sys
 from ctdcast._version import __version__
 
 from . import clock as _clock
-from . import convert as _convert
 from . import draft as _draft
 from . import fit as _fit
 from . import init as _init
@@ -60,7 +59,6 @@ def main() -> None:
 
     _draft.build_parser(subparsers)
     _init.build_parser(subparsers)
-    _convert.build_parser(subparsers)
     _process.build_parser(subparsers)
     _report.build_parser(subparsers)
     _run.build_parser(subparsers)
