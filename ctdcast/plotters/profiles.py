@@ -569,7 +569,7 @@ def draw_ts_updown_fig(
     return fig
 
 
-def draw_qc_histogram_fig(
+def draw_qc_histogram_fig(  # noqa: C901  # complexity 11; to split
     nc_path: Path,
     *,
     cfg: ReportConfig = DEFAULT_REPORT_CONFIG,

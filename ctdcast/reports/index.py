@@ -88,7 +88,7 @@ _CLOCK_SLOT = "full"
 __all__ = ["report"]
 
 
-def report(
+def report(  # noqa: C901  # complexity 50; to split
     nc_dir: Path,
     out_dir: Path,
     *,
@@ -780,7 +780,7 @@ def report(
 # ---------------------------------------------------------------------------
 
 
-def _write_index(
+def _write_index(  # noqa: C901  # complexity 16; to split
     all_meta: list[dict[str, Any]],
     sections_cfg: dict[str, Any],
     cruise: str,
@@ -1278,7 +1278,7 @@ def _make_clock_section(
     }
 
 
-def _write_stations_list(
+def _write_stations_list(  # noqa: C901  # complexity 11; to split
     all_meta: list[dict[str, Any]],
     cruise: str,
     out_dir: Path,
@@ -1421,7 +1421,7 @@ def _write_stations_list(
     (out_dir / "casts.html").write_text(html, encoding="utf-8")
 
 
-def _write_sections_list(
+def _write_sections_list(  # noqa: C901  # complexity 14; to split
     sections_cfg: dict[str, Any],
     cruise: str,
     out_dir: Path,
@@ -1560,7 +1560,7 @@ def _write_sections_list(
     (out_dir / "sections.html").write_text(html, encoding="utf-8")
 
 
-def _write_timeseries_list(
+def _write_timeseries_list(  # noqa: C901  # complexity 17; to split
     timeseries_cfg: dict[str, Any],
     cruise: str,
     out_dir: Path,

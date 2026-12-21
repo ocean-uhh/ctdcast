@@ -369,7 +369,7 @@ class LoopEdit:
         return f"{rule}; {soak}"
 
 
-def resolve_loop_edit(params: object) -> LoopEdit:
+def resolve_loop_edit(params: object) -> LoopEdit:  # noqa: C901  # complexity 11; to split
     """Return the Loop Edit parameters of a ``loopedit`` step.
 
     Parameters

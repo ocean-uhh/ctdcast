@@ -149,7 +149,7 @@ def load_config(path: Path | str) -> dict[str, Any]:
     return data
 
 
-def load_cruise_config(
+def load_cruise_config(  # noqa: C901  # complexity 16; to split
     path: Path | str, paths_file: Path | str | None = None
 ) -> dict[str, Any]:
     """Read a cruise config, with every data path absolute, and a paths file if given.

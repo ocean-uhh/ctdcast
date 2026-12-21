@@ -86,7 +86,7 @@ _OXYGEN_PER_MASS_UNITS: frozenset[str] = frozenset(
 )
 
 
-def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:
+def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  # noqa: C901  # complexity 29; to split
     """Rename variables to ctdcast canonical names — dropping nothing.
 
     Applied between the reader (seasenselib or future hex reader) and the
@@ -395,7 +395,7 @@ def _channel_variable(ds: xr.Dataset, channel: int) -> str | None:
     return (converted or hits or [None])[0]
 
 
-def _build_cast_sensor_catalog(
+def _build_cast_sensor_catalog(  # noqa: C901  # complexity 16; to split
     ds: xr.Dataset, overrides: SensorOverrides
 ) -> xr.Dataset:
     """Add this cast's ``SENSOR_<TYPE>_<SERIAL>`` catalog and link each data variable to it.

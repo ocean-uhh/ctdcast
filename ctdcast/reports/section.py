@@ -87,7 +87,7 @@ _MAP_SLOT = "half"
 _TS_SLOT = "third"
 
 
-def generate_section_page(
+def generate_section_page(  # noqa: C901  # complexity 18; to split
     section_name: str,
     section_cfg: dict[str, Any],
     profiles_path: Path,

@@ -75,7 +75,7 @@ def _ranges_value_to_use(decl: Any, where: str) -> Any:  # noqa: ANN401  # a con
     return out
 
 
-def processing_view(cfg: dict | None) -> dict:
+def processing_view(cfg: dict | None) -> dict:  # noqa: C901  # complexity 14; to split
     """Return the settings the stages read, from a config file of either layout.
 
     Parameters

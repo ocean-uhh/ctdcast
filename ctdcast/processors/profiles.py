@@ -437,7 +437,7 @@ def _cast_meta(
     return lat, lon, t0, t1
 
 
-def build_profiles(
+def build_profiles(  # noqa: C901  # complexity 32; to split
     nc_dir: Path,
     profiles_path: Path,
     *,

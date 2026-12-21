@@ -83,6 +83,7 @@ select = [
     "I",                    # import sorting
     "UP",                   # pyupgrade — modern syntax
     "C4",                   # comprehensions
+    "C90",                  # complexity (mccabe), at 10 below
     "RET",                  # return-statement hygiene
     "PIE", "SIM",           # misc lint + simplifications
     "NPY",                  # numpy-specific
@@ -95,12 +96,16 @@ select = [
 # are grafted by hand instead (e.g. max(0, x), min(seq), dict.values()).
 ignore = [
     "E501",   # line too long — formatter handles this
-    "C901",   # complexity — not enforced in this codebase
 ]
 # D417 (undocumented-param) is switched off by the numpy convention below; it is the
 # only check that enforces the "numpy sections with full type information" half of the
 # convention, so put it back.
 extend-select = ["D417"]
+
+# Complexity: functions over 10 carry a per-line `noqa: C901` with a reason until they are
+# split; the count is recorded in CONTRIBUTING.  New code stays at 10 or below.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
@@ -118,7 +123,7 @@ convention = "numpy"
 # not drive divergence, so RUF100 (noqa managed upstream) and the docstring/annotation rules
 # are off here.  The whole directory is the shared source; any change belongs there,
 # reconciled across the packages together, not made unilaterally by a lint fix here.
-"ctdcast/reports/_vendored/*" = ["RUF100", "D", "ANN"]
+"ctdcast/reports/_vendored/*" = ["RUF100", "D", "ANN", "C901"]  # C901: split upstream, not here
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

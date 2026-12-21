@@ -567,7 +567,7 @@ def apply_curated_drop(
     return ds
 
 
-def run(
+def run(  # noqa: C901  # complexity 13; to split
     root: Path,
     *,
     force: bool = False,

@@ -112,7 +112,7 @@ def _match(module: str, seen: dict[str, float]) -> float | None:
     return hits[0] if len(hits) == 1 else None
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  # complexity 13; to split
     """Compare measured coverage against the declared floors."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--coverage", type=Path, default=Path("coverage.json"))

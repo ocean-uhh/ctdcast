@@ -74,7 +74,7 @@ def check_split(params: object) -> str:
     return leg
 
 
-def check_binavg(params: object) -> dict:
+def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to split
     """Return the resolved parameters of a ``binavg`` step.
 
     Parameters
@@ -152,7 +152,7 @@ def check_binavg(params: object) -> dict:
     return out
 
 
-def check_products(products: object) -> list[dict]:
+def check_products(products: object) -> list[dict]:  # noqa: C901  # complexity 12; to split
     """Return ``data_processing.products``, checked.
 
     Parameters

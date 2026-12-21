@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 __all__ = ["UnitsError", "to_canonical_units"]
 
 
-def to_canonical_units(
+def to_canonical_units(  # noqa: C901  # complexity 12; to split
     ds: xr.Dataset,
     *,
     tables: Tables = TABLES,

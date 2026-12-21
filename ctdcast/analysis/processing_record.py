@@ -119,7 +119,7 @@ def ctdcast_versions(ds: xr.Dataset, method: str) -> str:
     return ", ".join(parts)
 
 
-def _stage3_rows(
+def _stage3_rows(  # noqa: C901  # complexity 28; to split
     ds: xr.Dataset,
 ) -> list[tuple[Correction, ConformanceTick, str, str]]:
     """Return ctdcast's own stage-3 corrections as ``(record, tick, setting, outcome)``, in order.

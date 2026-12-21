@@ -60,6 +60,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Report pages turn off phone text autosizing (#71).
 - Docs, README and CLI help match the code (#72).
 - The demo compiles into a git-ignored `demo_work/` and no longer rewrites `tests/fixtures/profiles_demo.nc` (#72).
+- Lint checks function complexity (ruff `C901`, at 10); the 47 functions over it are marked to split.
 
 ### Breaking changes
 

@@ -82,7 +82,7 @@ Examples:
     return parser
 
 
-def run(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to split
     """Execute ``ctdcast validate``."""
     errors: list[str] = []
     warnings: list[str] = []

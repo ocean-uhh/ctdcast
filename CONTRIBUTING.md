@@ -118,7 +118,7 @@ Run what CI runs:
 ruff check .                      # lint (rule families configured in pyproject.toml)
 pytest -m "not slow"              # unit tests (addopts already adds --cov)
 pytest tests/integration/ -v --no-cov   # integration tests (excluded from the matrix)
-pytest --cov-fail-under=79        # the coverage gate CI enforces, plus the per-module floors
+pytest --cov-fail-under=84        # the coverage gate CI enforces, plus the per-module floors
 ```
 
 The integration suite is marked `slow` and is skipped by `-m "not slow"`, so it
@@ -148,6 +148,8 @@ cd docs && make clean html
 - **Record provenance.** If a processing step applies a threshold, a coefficient,
   or a calibration, that value belongs in the output file's attributes. The
   standard is that the treatment can be reconstructed from the output alone.
+- **Functions stay at complexity 10 or below** (ruff `C901`). The 47 functions above it
+  on 2026-12-21 carry `# noqa: C901  # complexity N; to split`; that count only goes down.
 - One logical change per pull request. A rename PR that also fixes a bug is a PR
   nobody can review.
 

@@ -816,7 +816,7 @@ def _person_lines(person: dict[str, object], item_indent: str) -> list[str]:
     return lines
 
 
-def _format_contributors_yaml(
+def _format_contributors_yaml(  # noqa: C901  # complexity 11; to split
     contributors: list[dict[str, object]] | dict[str, list[dict[str, str]]] | None,
     institutions: list[dict[str, str]] | None = None,
 ) -> str:
@@ -927,7 +927,7 @@ def _resolve_output_path(initial: Path, force: bool) -> Path | None:
     return path
 
 
-def _run_interactive(args: argparse.Namespace) -> int:
+def _run_interactive(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 24; to split
     """Run the interactive init wizard; write config.yaml and a groupings draft.
 
     The config always records the user's intended production ``groupings_yaml``
@@ -1221,7 +1221,7 @@ def _run_interactive(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 
 
-def _detect_groups(
+def _detect_groups(  # noqa: C901  # complexity 27; to split
     profiles_path: Path,
     dx_section_km: float,
     max_section_casts: int = 25,
