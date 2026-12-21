@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-21
+
+Raw `.hex` processing (stages 1–3) has not yet been compared end to end with Sea-Bird's own processing on a full cruise; check results against Sea-Bird CNVs before relying on them.
+
 ### Added
 
 - Paths file (`<project>.paths.yaml`, `ctdcast.Paths`): where the data are, read with `--paths` or from `<config stem>.paths.yaml` beside the config; relative paths are relative to the file (#74).
@@ -60,33 +64,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Report pages turn off phone text autosizing (#71).
 - Docs, README and CLI help match the code (#72).
 - The demo compiles into a git-ignored `demo_work/` and no longer rewrites `tests/fixtures/profiles_demo.nc` (#72).
-- Lint checks function complexity (ruff `C901`, at 10); the 47 functions over it are marked to split.
+- Lint checks function complexity (ruff `C901`, at 10); the 47 functions over it are marked to split (#77).
 
 ### Breaking changes
 
 - A relative path in the config's `data:` block, `output.dir` or `cruise_info.institutions_file` is relative to the config file, not the current folder (#74).
 - Files store science values as float32 and QC flags as int8; time and position stay float64 (#69).
-- `ctdcast convert` and the `data.section_yaml` config key are removed; see *Removed*.
+- `ctdcast convert` and the `data.section_yaml` config key are removed; see *Removed* (#77).
 
 ### Deprecated
 
-- Data paths in a config's `data:` block and `output.dir`: give them in the paths file (`ctdcast paths <config>`); no longer read from 0.7.0.
+- Data paths in a config's `data:` block and `output.dir`: give them in the paths file (`ctdcast paths <config>`); no longer read from 0.7.0 (#76).
 - `processing.preferred_pair`, `preferred_oxygen`, `clock`, `qc` and `calibration.conductivity_slope` warn and are removed in 0.7.0; use the top-level blocks and `data_processing.slope_offset` (#68).
-- The old CLI flag spellings (`--cast`, `--stations` and others) now name their removal: 0.6.0.
+- The old CLI flag spellings (`--cast`, `--stations` and others) now name their removal: 0.6.0 (#77).
 
 ### Removed
 
-- `ctdcast convert`; use `ctdcast process --stage ...`.
-- Config key `data.section_yaml` (now an error) and `report(section_yaml=)`; use `groupings_yaml`.
-- `config.sensors.sanitize_serial`; use `serial_slug`.
-- The `#s-*` page-anchor aliases on report pages.
+- `ctdcast convert`; use `ctdcast process --stage ...` (#77).
+- Config key `data.section_yaml` (now an error) and `report(section_yaml=)`; use `groupings_yaml` (#77).
+- `config.sensors.sanitize_serial`; use `serial_slug` (#77).
+- The `#s-*` page-anchor aliases on report pages (#77).
 
 ### Fixed
 
-- CI jobs stop after 20 minutes (30 for the coverage gate, 15 for integration) instead of GitHub's 360.
-- CNV columns in seconds (`timeQ`, `timeY`) are read as numbers on older xarray too, without a FutureWarning.
-- Each command prints config deprecation warnings, once each, including #68's `processing.*` keys; Python hid them before.
-- Require `seabirdscientific>=3.1.4`, whose SBE 43 hysteresis now matches ctdcast's (Application Note 64-3).
+- CI jobs stop after 20 minutes (30 for the coverage gate, 15 for integration) instead of GitHub's 360 (#77).
+- CNV columns in seconds (`timeQ`, `timeY`) are read as numbers on older xarray too, without a FutureWarning (#76).
+- Each command prints config deprecation warnings, once each, including #68's `processing.*` keys; Python hid them before (#76).
+- Require `seabirdscientific>=3.1.4`, whose SBE 43 hysteresis now matches ctdcast's (Application Note 64-3) (#73).
 
 ---
 
