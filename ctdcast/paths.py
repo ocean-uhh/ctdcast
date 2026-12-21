@@ -68,6 +68,33 @@ DATA_KEYS: tuple[DataKey, ...] = (
 #: Each paths-file key, with the cruise-config key it supplies.
 PATHS_FIELDS: dict[str, str] = {k.paths_key: k.config_key for k in DATA_KEYS}
 
+#: Each cruise-config spelling of a data path, as ``block.key`` (old spellings included), ->
+#: the paths-file key that replaces it.  The converter, the loader's deprecation warning and
+#: the migration page's test read this one table.
+CONFIG_PATH_KEYS: dict[str, str] = {
+    f"{block or 'data'}.{spelled}": key.paths_key
+    for key in DATA_KEYS
+    for block, _, name in [key.config_key.rpartition(".")]
+    for spelled in (name, *key.aliases)
+}
+
+
+def is_given(value: object) -> bool:
+    """Return whether a config value names a path: not ``None`` and not blank.
+
+    Parameters
+    ----------
+    value : object
+        A value from a config or paths file.
+
+    Returns
+    -------
+    bool
+        ``False`` for ``None``, ``""`` and whitespace, which a template leaves as "not set".
+    """
+    return value is not None and str(value).strip() != ""
+
+
 #: Config keys that name a file but are not data (the cast groupings), resolved the same way.
 CONFIG_FILE_KEYS: tuple[str, ...] = ("groupings_yaml", "section_yaml")
 

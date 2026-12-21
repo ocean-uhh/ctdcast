@@ -15,9 +15,7 @@ HEX_SLICE = Path(__file__).parent / "fixtures" / "hex_slice"
 
 
 # Tests of a path written in the config: supported, with a warning, until 0.7.0.
-CONFIG_FORM = pytest.mark.filterwarnings(
-    "ignore:config. .(data|output)\\.:DeprecationWarning"
-)
+CONFIG_FORM = pytest.mark.config_form
 
 
 def _write(path: Path, content: dict) -> Path:

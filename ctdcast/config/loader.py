@@ -19,6 +19,14 @@ class ConfigError(ValueError):
     """A YAML file ctdcast reads could not be used as written; the message says where and why."""
 
 
+class ConfigDeprecationWarning(DeprecationWarning):
+    """A config key that is still read but will be removed; the CLI prints each one once."""
+
+
+class ConfigPathDeprecationWarning(ConfigDeprecationWarning):
+    """A data path written in the cruise config instead of the paths file."""
+
+
 class _StrictLoader(yaml.SafeLoader):
     """A safe YAML loader that refuses a key repeated in one mapping.
 
@@ -170,7 +178,7 @@ def load_cruise_config(
 
     Warns
     -----
-    DeprecationWarning
+    ConfigPathDeprecationWarning
         For each data path written in the config.
 
     Raises
@@ -181,12 +189,13 @@ def load_cruise_config(
     FileNotFoundError
         When either file does not exist.
     """
-    from ctdcast.config.layout import _deprecated
     from ctdcast.paths import (
         CONFIG_FILE_KEYS,
+        CONFIG_PATH_KEYS,
         DATA_KEYS,
         Paths,
         absolute,
+        is_given,
         paths_file_beside,
         resolve_path,
     )
@@ -209,18 +218,17 @@ def load_cruise_config(
             resolved = resolve_path(blocks[block][key], base)
             blocks[block][key] = None if resolved is None else str(resolved)
 
-    for key in DATA_KEYS:
-        block, name = _place(key.config_key)
-        for spelled in (name, *key.aliases):
-            if blocks[block].get(spelled) is not None:
-                _deprecated(
-                    f"{block}.{spelled}",
-                    key.paths_key,
-                    removed_in=CONFIG_PATHS_REMOVED_IN,
-                    where=" in the paths file (`ctdcast paths <config>` prints one)",
-                    stacklevel=3,
-                )
-            _resolve(block, spelled)
+    for dotted, paths_key in CONFIG_PATH_KEYS.items():
+        block, name = dotted.split(".", 1)
+        if is_given(blocks[block].get(name)):
+            warnings.warn(
+                f"config: `{dotted}` is deprecated and will be removed in "
+                f"{CONFIG_PATHS_REMOVED_IN}; use `{paths_key}` in the paths file "
+                "(`ctdcast paths <config>` prints one).",
+                ConfigPathDeprecationWarning,
+                stacklevel=2,
+            )
+        _resolve(block, name)
     for name in CONFIG_FILE_KEYS:
         _resolve("data", name)
     _resolve("cruise_info", "institutions_file")

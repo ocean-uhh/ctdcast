@@ -33,7 +33,7 @@ CAST_129 = FIXTURES_NC / "mixsed2_129.nc"
 @pytest.fixture
 def ds_011():
     """Open cast 011 dataset."""
-    ds = xr.open_dataset(CAST_011, engine="netcdf4")
+    ds = xr.open_dataset(CAST_011, engine="netcdf4", decode_timedelta=False)
     yield ds
     ds.close()
 
@@ -41,7 +41,7 @@ def ds_011():
 @pytest.fixture
 def ds_128():
     """Open cast 128 dataset (deep repeat station)."""
-    ds = xr.open_dataset(CAST_128, engine="netcdf4")
+    ds = xr.open_dataset(CAST_128, engine="netcdf4", decode_timedelta=False)
     yield ds
     ds.close()
 
@@ -68,6 +68,26 @@ def hex_stage2(tmp_path_factory):
     path = next((tmp / "ctd" / "stage2").glob("*.nc"))
     with xr.open_dataset(path, engine="netcdf4") as ds:
         return ds.load()
+
+
+@pytest.fixture(autouse=True)
+def _config_paths_stay_in_the_paths_file(request):
+    """Fail a test whose cruise config holds a data path, unless it is marked ``config_form``.
+
+    Keeps the suite's own configs on the paths file.  Set per test rather than in the ini
+    ``filterwarnings``, which would import ctdcast before coverage starts.  ``pytest.warns``
+    inside a test still catches the warning.
+    """
+    if request.node.get_closest_marker("config_form"):
+        yield
+        return
+    import warnings
+
+    from ctdcast.config.loader import ConfigPathDeprecationWarning
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConfigPathDeprecationWarning)
+        yield
 
 
 def write_cruise(path: Path, cfg: dict) -> Path:

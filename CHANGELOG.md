@@ -73,7 +73,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Stage and profile files open without xarray's `decode_timedelta` FutureWarning for CNV columns such as `timeQ` and `timeY`.
+- CNV columns in seconds (`timeQ`, `timeY`) are read as numbers on older xarray too, without a FutureWarning.
+- Each command prints config deprecation warnings, once each, including #68's `processing.*` keys; Python hid them before.
 - `convert --ladcp` reads the LADCP root from `ladcp_root` or the paths file's `ladcp_proc_dir`, not only `ladcp_nc`.
 - Require `seabirdscientific>=3.1.4`, whose SBE 43 hysteresis now matches ctdcast's (Application Note 64-3).
 

@@ -302,7 +302,9 @@ def _load_ship_track(
     try:
         import xarray as xr
 
-        ds = xr.open_dataset(str(ship_track_nc), engine="netcdf4")
+        ds = xr.open_dataset(
+            str(ship_track_nc), engine="netcdf4", decode_timedelta=False
+        )
         lats = ds["latitude"].values.astype(float)
         lons = ds["longitude"].values.astype(float)
         ds.close()

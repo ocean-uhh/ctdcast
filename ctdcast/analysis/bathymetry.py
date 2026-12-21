@@ -49,7 +49,7 @@ def preload_gebco(
     if not Path(path).exists():
         return False
     try:
-        bathy = xr.open_dataset(path, engine="netcdf4")
+        bathy = xr.open_dataset(path, engine="netcdf4", decode_timedelta=False)
         lon_dim = "lon" if "lon" in bathy.coords else "longitude"
         lat_dim = "lat" if "lat" in bathy.coords else "latitude"
         sub = bathy.sel(
@@ -118,7 +118,7 @@ def load_gebco(
             depth = all_depth[lat_mask][:, lon_mask]
             return lons, lats, depth
         # Fallback when preload_gebco was not called: open file directly.
-        bathy = xr.open_dataset(path, engine="netcdf4")
+        bathy = xr.open_dataset(path, engine="netcdf4", decode_timedelta=False)
         lon_dim = "lon" if "lon" in bathy.coords else "longitude"
         lat_dim = "lat" if "lat" in bathy.coords else "latitude"
         sub = bathy.sel(
