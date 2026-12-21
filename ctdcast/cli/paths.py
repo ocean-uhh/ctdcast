@@ -110,6 +110,9 @@ def run(args: argparse.Namespace) -> int:
     if out is None:
         sys.stdout.write(text)
     else:
+        if out.exists() and out.samefile(cfg_path):
+            print(f"ERROR: -o names the config itself: {cfg_path}", file=sys.stderr)
+            return 1
         if out.exists() and not args.force:
             print(
                 f"ERROR: {out} already exists. Use --force to overwrite.",

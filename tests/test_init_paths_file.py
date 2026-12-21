@@ -151,7 +151,7 @@ def test_wizard_prefills_from_the_paths_file_and_writes_it_back(tmp_path, monkey
     )
     assert _init.run(ns) == 0
     written = yaml.safe_load((tmp_path / "c.paths.yaml").read_text())
-    assert written == {**given, "ladcp_proc_dir": "ladcp_nc"}
+    assert written == {"ctdcast": {**given, "ladcp_proc_dir": "ladcp_nc"}}
     cfg = yaml.safe_load((tmp_path / "c.yaml").read_text())
     assert "output" not in cfg
     assert set(cfg["data"]) == {"groupings_yaml"}
@@ -179,3 +179,62 @@ def test_config_paths_are_still_read_without_a_warning(tmp_path):
         cfg = load_cruise_config(cfg_path)
     assert Path(cfg["data"]["ctd_root"]) == tmp_path / "nc"
     assert Path(cfg["output"]["dir"]) == tmp_path / "rep"
+
+
+def _wizard_ns(dest: Path, force: bool = True) -> argparse.Namespace:
+    return argparse.Namespace(
+        dest=dest,
+        sections=False,
+        force=force,
+        interactive=True,
+        auto_section=False,
+        dx_diameter=1.0,
+        dx_section=50.0,
+        max_turn_deg=45.0,
+        min_run_casts=4,
+        max_section_casts=25,
+    )
+
+
+def test_wizard_keeps_other_tools_and_unasked_keys_in_a_shared_paths_file(
+    tmp_path, monkeypatch
+):
+    shared = {
+        "caldip": {"raw_dir": "caldip/raw"},
+        "ctdcast": {
+            "proc_dir": "nc",
+            "hex_dir": "raw",
+            "ladcp_dir": "ladcp",
+            "ladcp_proc_dir": "mine",
+        },
+    }
+    _write(tmp_path / "c.paths.yaml", shared)
+    (tmp_path / "nc").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("builtins.input", lambda *_a, **_k: "")
+    assert not (tmp_path / "c.yaml").exists()
+    assert _init.run(_wizard_ns(Path("c.yaml"), force=False)) == 0
+    written = yaml.safe_load((tmp_path / "c.paths.yaml").read_text())
+    assert written["caldip"] == shared["caldip"]
+    assert written["ctdcast"] == {
+        **shared["ctdcast"],
+        "report_dir": "outputs/ctd_report",
+    }
+
+
+def test_wizard_keeps_unasked_keys_in_a_flat_paths_file(tmp_path, monkeypatch):
+    _write(tmp_path / "c.yaml", {"data": {"groupings_yaml": "g.yaml"}})
+    flat = {"proc_dir": "nc", "hex_dir": "raw", "report_dir": "rep"}
+    _write(tmp_path / "c.paths.yaml", flat)
+    (tmp_path / "nc").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("builtins.input", lambda *_a, **_k: "")
+    assert _init.run(_wizard_ns(Path("c.yaml"))) == 0
+    assert yaml.safe_load((tmp_path / "c.paths.yaml").read_text()) == flat
+
+
+def test_paths_command_refuses_to_write_over_its_config(tmp_path):
+    cfg_path = _write(tmp_path / "c.yaml", {"data": {"ctd_root": "nc"}})
+    before = cfg_path.read_text()
+    assert _paths_cmd.run(_paths_ns(cfg_path, cfg_path, force=True)) == 1
+    assert cfg_path.read_text() == before
