@@ -128,7 +128,10 @@ testpaths = ["tests"]
 # the full-pipeline CLI tests (stage 2/3/profiles + report, some run twice) take minutes there
 # -- 300 s clears them while still catching a true (unbounded) hang.
 addopts = "--cov=ctdcast --cov-report=term-missing --timeout=300 --timeout-method=thread"
-markers = ["slow: marks tests as slow integration tests (deselect with '-m not slow')"]
+markers = [
+    "slow: marks tests as slow integration tests (deselect with '-m not slow')",
+    "config_form: the test writes data paths in the cruise config on purpose (until 0.7.0)",
+]
 filterwarnings = ["ignore::RuntimeWarning:importlib"]
 
 [tool.coverage.run]

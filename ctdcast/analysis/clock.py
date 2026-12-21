@@ -196,7 +196,7 @@ def clock_offsets(
         nc_path = stages.get(
             1, stages[min(stages)]
         )  # raw header rides every stage; prefer stage 1
-        ds = xr.open_dataset(nc_path, engine="netcdf4")
+        ds = xr.open_dataset(nc_path, engine="netcdf4", decode_timedelta=False)
         try:
             header = header_from_raw_metadata(ds.attrs.get("raw_metadata"))
         finally:

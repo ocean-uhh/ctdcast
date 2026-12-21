@@ -46,9 +46,11 @@ _MOVED_UNRELEASED = {
 
 
 def _deprecated(old: str, new: str) -> None:
+    from ctdcast.config.loader import ConfigDeprecationWarning
+
     warnings.warn(
         f"config: `{old}` is deprecated and will be removed in the next release; use `{new}`.",
-        DeprecationWarning,
+        ConfigDeprecationWarning,
         stacklevel=4,
     )
 

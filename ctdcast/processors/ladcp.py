@@ -215,7 +215,10 @@ def build_ladcp_profiles(
     if not force and is_up_to_date(ladcp_profiles_path, files):
         return False
 
-    dss = [xr.open_dataset(p, engine="netcdf4").load() for p in files]
+    dss = [
+        xr.open_dataset(p, engine="netcdf4", decode_timedelta=False).load()
+        for p in files
+    ]
     per_cast_attrs = [dict(d.attrs) for d in dss]
     try:
         depth = max((d["depth"] for d in dss), key=lambda x: x.size).values

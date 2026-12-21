@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ctdcast.config.loader import load_config
 from ctdcast.paths import BLOCK as PATHS_BLOCK
-from ctdcast.paths import DATA_KEYS, PATHS_FILE_SUFFIX, paths_text
+from ctdcast.paths import CONFIG_PATH_KEYS, PATHS_FILE_SUFFIX, is_given, paths_text
 
 
 def build_parser(
@@ -79,15 +79,13 @@ def config_paths(cfg: dict) -> tuple[dict[str, str], list[str]]:
     """
     entries: dict[str, str] = {}
     moved: list[str] = []
-    for key in DATA_KEYS:
-        block, _, name = key.config_key.rpartition(".")
-        section = cfg.get(block or "data") or {}
-        for spelled in (name, *key.aliases):
-            value = section.get(spelled)
-            if value is None or str(value).strip() == "":
-                continue
-            moved.append(f"{block or 'data'}.{spelled}")
-            entries.setdefault(key.paths_key, str(value))
+    for dotted, paths_key in CONFIG_PATH_KEYS.items():
+        block, name = dotted.split(".", 1)
+        value = (cfg.get(block) or {}).get(name)
+        if not is_given(value):
+            continue
+        moved.append(dotted)
+        entries.setdefault(paths_key, str(value))
     return entries, moved
 
 

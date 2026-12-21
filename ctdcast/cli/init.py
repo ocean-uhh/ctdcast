@@ -1298,7 +1298,7 @@ def _detect_groups(
     if min_run_casts < 3:
         raise ValueError(f"min_run_casts must be >= 3, got {min_run_casts}")
 
-    ds = xr.open_dataset(profiles_path, engine="netcdf4")
+    ds = xr.open_dataset(profiles_path, engine="netcdf4", decode_timedelta=False)
     mask = ds["cast_type"].values == "down"
     cast_nums = ds["cast_number"].values[mask].astype(int)
     lats = ds["latitude"].values[mask].astype(float)

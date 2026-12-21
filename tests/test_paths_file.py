@@ -14,6 +14,10 @@ from ctdcast.paths import Paths, output_folder_problem
 HEX_SLICE = Path(__file__).parent / "fixtures" / "hex_slice"
 
 
+# Tests of a path written in the config: supported, with a warning, until 0.7.0.
+CONFIG_FORM = pytest.mark.config_form
+
+
 def _write(path: Path, content: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
@@ -63,6 +67,7 @@ def test_missing_paths_file(tmp_path):
         Paths.from_file(tmp_path / "none.paths.yaml")
 
 
+@CONFIG_FORM
 def test_config_paths_are_relative_to_the_config_file(tmp_path, monkeypatch):
     cfg = _write(
         tmp_path / "repo" / "config" / "ctd" / "cruise.yaml",
@@ -105,6 +110,7 @@ def test_paths_file_fills_the_config_under_its_own_keys(tmp_path):
         ({"ctd_root": None}, {}, "proc_dir"),
     ],
 )
+@CONFIG_FORM
 def test_a_path_in_both_files_is_an_error(
     tmp_path, config_data, config_output, paths_key
 ):
@@ -147,6 +153,7 @@ def test_commands_without_paths_option_are_left_alone(command):
     assert move_paths_file(argv) == argv
 
 
+@CONFIG_FORM
 def test_symlinked_folder_is_kept_in_config_and_paths_file(tmp_path):
     real = tmp_path / "real"
     real.mkdir()
@@ -262,7 +269,7 @@ def test_missing_paths_file_is_a_one_line_cli_error(tmp_path, monkeypatch, capsy
 
     from ctdcast.cli import main
 
-    cfg = _write(tmp_path / "c.yaml", {"output": {"dir": "o"}})
+    cfg = _write(tmp_path / "c.yaml", {"cruise_info": {"cruise": "X"}})
     monkeypatch.setattr(
         sys,
         "argv",

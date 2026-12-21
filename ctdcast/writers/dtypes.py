@@ -181,5 +181,6 @@ def open_widened(path: Path, **open_kw: object) -> xr.Dataset:
         In memory, no open file handle, float32 variables as float64.
     """
     open_kw.setdefault("engine", "netcdf4")
+    open_kw.setdefault("decode_timedelta", False)
     with xr.open_dataset(path, **open_kw) as raw:
         return widen_floats(raw.load())

@@ -43,14 +43,12 @@ def _write_cruise(
 
 
 def _config(tmp_path: Path, root: Path | None) -> Path:
-    """Write a minimal config.yaml, optionally with a ctd_root, and return its path."""
-    lines = ["data:"]
-    if root is not None:
-        lines.append(f"  ctd_root: {root}")
-    lines.append("output:")
-    lines.append(f"  dir: {tmp_path / 'report'}")
+    """Write a minimal config.yaml and its paths file, optionally with a proc_dir; return the config."""
+    lines = [] if root is None else [f"proc_dir: {root}"]
+    lines.append(f"report_dir: {tmp_path / 'report'}")
+    (tmp_path / "config.paths.yaml").write_text("\n".join(lines) + "\n")
     cfg = tmp_path / "config.yaml"
-    cfg.write_text("\n".join(lines) + "\n")
+    cfg.write_text("data: {}\n")
     return cfg
 
 

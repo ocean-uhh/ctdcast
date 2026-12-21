@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from conftest import write_cruise
 
 from ctdcast.cli import convert as _convert
 from ctdcast.cli import draft as _draft
@@ -377,7 +378,7 @@ class TestValidate:
         cfg["data"].update(overrides.pop("data", {}))
         cfg.update(overrides)
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump(cfg))
+        write_cruise(p, cfg)
         return p
 
     def test_missing_config_file(self, tmp_path):
@@ -409,7 +410,7 @@ class TestValidate:
 
     def test_missing_nc_dir_key_returns_error(self, tmp_path):
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump({"data": {}, "output": {"dir": str(tmp_path / "out")}}))
+        write_cruise(p, {"data": {}, "output": {"dir": str(tmp_path / "out")}})
         rc = _validate.run(_validate_ns(config=p))
         assert rc == 1
 
@@ -497,7 +498,7 @@ class TestReport:
         for k, v in extras.items():
             cfg["data"][k] = v
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump(cfg))
+        write_cruise(p, cfg)
         return p
 
     def test_missing_config_returns_error(self, tmp_path):
@@ -530,13 +531,12 @@ class TestReport:
         # report doesn't validate paths — it just prints "No cast files found"
         # and exits 0.  Use `oceancast validate` to catch missing paths upfront.
         p = tmp_path / "config.yaml"
-        p.write_text(
-            yaml.dump(
-                {
-                    "data": {"nc_dir": str(tmp_path / "missing")},
-                    "output": {"dir": str(tmp_path / "out")},
-                }
-            )
+        write_cruise(
+            p,
+            {
+                "data": {"nc_dir": str(tmp_path / "missing")},
+                "output": {"dir": str(tmp_path / "out")},
+            },
         )
         rc = _report.run(_report_ns(config=p))
         assert rc == 0
@@ -585,7 +585,7 @@ class TestRun:
         for k, v in extras.items():
             cfg["data"][k] = v
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump(cfg))
+        write_cruise(p, cfg)
         return p
 
     def test_missing_config_returns_error(self, tmp_path):
@@ -683,7 +683,7 @@ class TestConvertLadcp:
         data = {"nc_dir": str(_FIXTURES_NC)}
         data.update(ladcp_keys)
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump({"data": data, "output": {"dir": str(tmp_path / "o")}}))
+        write_cruise(p, {"data": data, "output": {"dir": str(tmp_path / "o")}})
         return p
 
     def test_convert_ladcp_builds_profiles(self, tmp_path):
@@ -745,7 +745,7 @@ class TestProcess:
             }
         }
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump(cfg))
+        write_cruise(p, cfg)
         return p
 
     def test_stage_numeric_string_resolves(self, tmp_path):
@@ -789,7 +789,7 @@ class TestProcess:
             }
         }
         p = tmp_path / "config.yaml"
-        p.write_text(yaml.dump(cfg))
+        write_cruise(p, cfg)
         _process.run(
             _process.build_parser().parse_args([str(p), "--stage", "1", "--force"])
         )

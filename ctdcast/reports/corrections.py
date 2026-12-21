@@ -119,7 +119,7 @@ def generate_corrections_page(
     pathlib.Path
         The written *out_path*.
     """
-    with xr.open_dataset(fits_path, engine="netcdf4") as ds:
+    with xr.open_dataset(fits_path, engine="netcdf4", decode_timedelta=False) as ds:
         fits = ds.load()
     summaries = summarise(fits)
     figs = {

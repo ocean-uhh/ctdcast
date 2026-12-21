@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import re
 import warnings
 from pathlib import Path
 
+import pytest
 import yaml
 
 from ctdcast.cli import init as _init
 from ctdcast.cli import paths as _paths_cmd
-from ctdcast.config.loader import load_cruise_config
-from ctdcast.paths import DATA_KEYS, Paths
+from ctdcast.config.loader import CONFIG_PATHS_REMOVED_IN, load_cruise_config
+from ctdcast.paths import CONFIG_PATH_KEYS, DATA_KEYS, Paths
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -77,7 +79,8 @@ def test_paths_command_output_resolves_like_the_config(tmp_path, capsys):
     cfg_path = _write(
         tmp_path / "repo" / "msm142.yaml", {"data": data, "output": {"dir": "rep"}}
     )
-    old = load_cruise_config(cfg_path)
+    with pytest.warns(DeprecationWarning):
+        old = load_cruise_config(cfg_path)
     assert _paths_cmd.run(_paths_ns(cfg_path)) == 0
     out, err = capsys.readouterr()
     assert "groupings_yaml" not in out
@@ -170,15 +173,27 @@ def test_paths_command_block_form_is_read_as_the_ctdcast_block(tmp_path, capsys)
     assert found.bathy_path == tmp_path / "g.nc"
 
 
-def test_config_paths_are_still_read_without_a_warning(tmp_path):
-    cfg_path = _write(
-        tmp_path / "c.yaml", {"data": {"ctd_root": "nc"}, "output": {"dir": "rep"}}
-    )
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+@pytest.mark.parametrize("old", sorted(CONFIG_PATH_KEYS))
+def test_config_path_still_read_with_one_warning_naming_its_removal(tmp_path, old):
+    block, name = old.split(".", 1)
+    cfg_path = _write(tmp_path / "c.yaml", {block: {name: "somewhere"}})
+    with pytest.warns(DeprecationWarning) as caught:
         cfg = load_cruise_config(cfg_path)
-    assert Path(cfg["data"]["ctd_root"]) == tmp_path / "nc"
-    assert Path(cfg["output"]["dir"]) == tmp_path / "rep"
+    texts = [str(w.message) for w in caught if f"`{old}`" in str(w.message)]
+    assert len(texts) == 1
+    assert CONFIG_PATHS_REMOVED_IN in texts[0]
+    assert f"`{CONFIG_PATH_KEYS[old]}`" in texts[0]
+    assert Path(cfg[block][name]) == tmp_path / "somewhere"
+
+
+def test_migration_page_lists_each_moved_key():
+    text = (REPO / "docs" / "source" / "migrating_0_5_0.rst").read_text(
+        encoding="utf-8"
+    )
+    for old, new in CONFIG_PATH_KEYS.items():
+        row = rf"\* - ``{re.escape(old)}``\n\s+- ``{re.escape(new)}``"
+        assert re.search(row, text), old
+    assert CONFIG_PATHS_REMOVED_IN in text
 
 
 def _wizard_ns(dest: Path, force: bool = True) -> argparse.Namespace:
@@ -238,3 +253,41 @@ def test_paths_command_refuses_to_write_over_its_config(tmp_path):
     before = cfg_path.read_text()
     assert _paths_cmd.run(_paths_ns(cfg_path, cfg_path, force=True)) == 1
     assert cfg_path.read_text() == before
+
+
+def test_config_path_table_maps_old_spellings_to_paths_file_keys():
+    assert CONFIG_PATH_KEYS["data.ctd_root"] == "proc_dir"
+    assert CONFIG_PATH_KEYS["data.nc_dir"] == "proc_dir"
+    assert CONFIG_PATH_KEYS["data.ladcp_nc"] == "ladcp_proc_dir"
+    assert CONFIG_PATH_KEYS["data.gebco_nc"] == "bathy_path"
+    assert CONFIG_PATH_KEYS["output.dir"] == "report_dir"
+    assert "data.groupings_yaml" not in CONFIG_PATH_KEYS
+
+
+def test_a_blank_config_path_is_not_a_path_and_does_not_warn(tmp_path):
+    cfg_path = _write(tmp_path / "c.yaml", {"data": {"ctd_root": "", "gebco_nc": None}})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        load_cruise_config(cfg_path)
+    assert _paths_cmd.config_paths(yaml.safe_load(cfg_path.read_text())) == ({}, [])
+
+
+def test_cli_prints_each_config_path_warning_once(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from ctdcast.cli import main
+
+    cfg = _write(
+        tmp_path / "c.yaml",
+        {
+            "data": {"ctd_root": str(tmp_path / "nc")},
+            "output": {"dir": str(tmp_path / "rep")},
+        },
+    )
+    monkeypatch.setattr(sys, "argv", ["ctdcast", "validate", str(cfg)])
+    with pytest.raises(SystemExit):
+        main()
+    err = capsys.readouterr().err
+    assert err.count("WARNING: config: `data.ctd_root` is deprecated") == 1
+    assert err.count("WARNING: config: `output.dir` is deprecated") == 1
+    assert "use `proc_dir` in the paths file" in err

@@ -68,6 +68,7 @@ Contents
    :caption: Development and releases
 
    development
+   migrating_0_5_0
    migrating_0_4_0
 
 .. toctree::

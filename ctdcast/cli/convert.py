@@ -20,7 +20,8 @@ def run_ladcp_pipeline(
     """Convert LADCP ``.mat`` files and compile ``ladcp_profiles.nc`` from config *data*.
 
     The LADCP analogue of ``convert --ctd --profiles``: reads ``ladcp_dir``,
-    ``ladcp_nc`` and ``ladcp_profiles_nc`` from the config's ``data`` block,
+    ``ladcp_root`` (``ladcp_proc_dir`` in the paths file; ``ladcp_nc`` its old spelling) and
+    ``ladcp_profiles_nc`` (``ladcp_profiles_path``) from the loaded config's ``data`` block,
     converts every ``.mat`` to a per-cast netCDF, then compiles them onto a
     common depth grid.  Returns a process exit code (0 on success).
 
@@ -32,7 +33,9 @@ def run_ladcp_pipeline(
     from ctdcast.processors.ladcp import run_compile, run_convert
 
     ladcp_dir = Path(data["ladcp_dir"]) if data.get("ladcp_dir") else None
-    ladcp_nc_dir = Path(data["ladcp_nc"]) if data.get("ladcp_nc") else None
+    # `ladcp_root` (or `ladcp_proc_dir` in a paths file) first; `ladcp_nc` is its old spelling.
+    _root = data.get("ladcp_root") or data.get("ladcp_nc")
+    ladcp_nc_dir = Path(_root) if _root else None
     ladcp_profiles_path = (
         Path(data["ladcp_profiles_nc"]) if data.get("ladcp_profiles_nc") else None
     )
@@ -40,14 +43,14 @@ def run_ladcp_pipeline(
     if not ladcp_dir:
         if required:
             print(
-                "Config error: data.ladcp_dir is required for --ladcp.",
+                "Config error: ladcp_dir (paths file) is required for --ladcp.",
                 file=sys.stderr,
             )
             return 1
         return 0  # nothing configured — silently skip during a full run
     if not (ladcp_nc_dir and ladcp_profiles_path):
         msg = (
-            "data.ladcp_nc and data.ladcp_profiles_nc are required to build "
+            "ladcp_proc_dir and ladcp_profiles_path (paths file) are required to build "
             "ladcp_profiles.nc."
         )
         if required:
@@ -90,7 +93,7 @@ def build_parser(
 Default (no step flag): runs --profiles only if data.profiles_nc is configured.
   --ctd must be requested explicitly; it requires an external backend.
   --ladcp converts every LADCP .mat and compiles ladcp_profiles.nc
-    (requires data.ladcp_dir, data.ladcp_nc and data.ladcp_profiles_nc).
+    (requires ladcp_dir, ladcp_proc_dir and ladcp_profiles_path in the paths file).
 
 Examples:
   # Build profiles.nc from existing per-cast netCDF files (most common):
@@ -149,7 +152,7 @@ Examples:
         action="store_true",
         default=False,
         help="Convert LADCP .mat files and compile ladcp_profiles.nc "
-        "(requires data.ladcp_dir, data.ladcp_nc, data.ladcp_profiles_nc).",
+        "(requires ladcp_dir, ladcp_proc_dir, ladcp_profiles_path in the paths file).",
     )
 
     # Backend (applies only to --ctd)

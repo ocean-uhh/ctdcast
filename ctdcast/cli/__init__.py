@@ -74,6 +74,33 @@ def main() -> None:
     from ctdcast.cli._paths import move_paths_file
 
     args = parser.parse_args(move_paths_file(sys.argv[1:]))
+    import warnings
+
+    from ctdcast.config.loader import ConfigDeprecationWarning
+
+    with warnings.catch_warnings():
+        # Python hides a DeprecationWarning outside __main__; a config key that will stop being
+        # read is for the person running the command, so print each one once, plainly.
+        warnings.filterwarnings("once", category=ConfigDeprecationWarning)
+        _show = warnings.showwarning
+
+        def _show_config(
+            message: Warning | str,
+            category: type[Warning],
+            *rest: object,
+            **kw: object,
+        ) -> None:
+            if issubclass(category, ConfigDeprecationWarning):
+                print(f"WARNING: {message}", file=sys.stderr)
+            else:
+                _show(message, category, *rest, **kw)  # type: ignore[arg-type]
+
+        warnings.showwarning = _show_config
+        _run_command(args)
+
+
+def _run_command(args: argparse.Namespace) -> None:
+    """Run the chosen command and exit with its code; a config error is one line, no traceback."""
     from ctdcast.config.loader import ConfigError
 
     try:
