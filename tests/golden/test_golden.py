@@ -73,7 +73,7 @@ def _render_full_report(out_dir: Path) -> None:
         _NC,
         out_dir,
         profiles_path=profiles,
-        section_yaml=yaml_path,
+        groupings_yaml=yaml_path,
         ladcp_dir=_LADCP,
         force=True,
     )

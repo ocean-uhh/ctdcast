@@ -15,7 +15,6 @@ import pytest
 import yaml
 from conftest import write_cruise
 
-from ctdcast.cli import convert as _convert
 from ctdcast.cli import draft as _draft
 from ctdcast.cli import init as _init
 from ctdcast.cli import main as cli_main
@@ -435,7 +434,7 @@ class TestValidate:
         sec_yaml.write_text(_SECTION_YAML_TEXT)
         cfg_path = self._write_cfg(
             tmp_path,
-            data={"nc_dir": str(_FIXTURES_NC), "section_yaml": str(sec_yaml)},
+            data={"nc_dir": str(_FIXTURES_NC), "groupings_yaml": str(sec_yaml)},
         )
         rc = _validate.run(_validate_ns(config=cfg_path, strict=True))
         assert rc == 0
@@ -447,7 +446,7 @@ class TestValidate:
         )
         cfg_path = self._write_cfg(
             tmp_path,
-            data={"nc_dir": str(_FIXTURES_NC), "section_yaml": str(sec_yaml)},
+            data={"nc_dir": str(_FIXTURES_NC), "groupings_yaml": str(sec_yaml)},
         )
         rc = _validate.run(_validate_ns(config=cfg_path, strict=True))
         assert rc == 1
@@ -458,7 +457,7 @@ class TestValidate:
             "sections:\n  KO:\n    cast_numbers: [[11, 12]]\n"
             "    key_cast: 11\n    color: '#f00'\n"
         )
-        cfg_path = self._write_cfg(tmp_path, data={"section_yaml": str(sec_yaml)})
+        cfg_path = self._write_cfg(tmp_path, data={"groupings_yaml": str(sec_yaml)})
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 0
 
@@ -468,7 +467,7 @@ class TestValidate:
             "sections:\n  KO:\n    cast_numbers: [[11, 12]]\n"
             "    key_cast: 99\n    color: '#f00'\n"
         )
-        cfg_path = self._write_cfg(tmp_path, data={"section_yaml": str(sec_yaml)})
+        cfg_path = self._write_cfg(tmp_path, data={"groupings_yaml": str(sec_yaml)})
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 1
 
@@ -479,7 +478,7 @@ class TestValidate:
             "sections:\n  KO:\n    cast_numbers: [[11, 12]]\n"
             "    key_cast: [11, 12]\n    color: '#f00'\n"
         )
-        cfg_path = self._write_cfg(tmp_path, data={"section_yaml": str(sec_yaml)})
+        cfg_path = self._write_cfg(tmp_path, data={"groupings_yaml": str(sec_yaml)})
         rc = _validate.run(_validate_ns(config=cfg_path))
         assert rc == 1
 
@@ -658,78 +657,6 @@ class TestRun:
         mtime_before = page.stat().st_mtime
         _run.run(_run_ns(config=cfg, skip_existing=True))
         assert page.stat().st_mtime == mtime_before
-
-
-class TestConvertLadcp:
-    """``ctdcast convert --ladcp`` and the shared ``run_ladcp_pipeline`` helper."""
-
-    def _convert_ns(self, cfg, **kwargs) -> argparse.Namespace:
-        defaults = {
-            "config": cfg,
-            "ctd": False,
-            "profiles": False,
-            "ladcp": False,
-            "backend": "seasenselib",
-            "only": None,
-            "pattern": "*.cnv",
-            "force": False,
-            "dry_run": False,
-            "deprecated_alias_used": False,
-        }
-        defaults.update(kwargs)
-        return argparse.Namespace(**defaults)
-
-    def _write_cfg(self, tmp_path, **ladcp_keys) -> Path:
-        data = {"nc_dir": str(_FIXTURES_NC)}
-        data.update(ladcp_keys)
-        p = tmp_path / "config.yaml"
-        write_cruise(p, {"data": data, "output": {"dir": str(tmp_path / "o")}})
-        return p
-
-    def test_convert_ladcp_builds_profiles(self, tmp_path):
-        """convert --ladcp converts the fixtures and compiles ladcp_profiles.nc."""
-        out = tmp_path / "ladcp_profiles.nc"
-        cfg = self._write_cfg(
-            tmp_path,
-            ladcp_dir=str(_FIXTURES_LADCP),
-            ladcp_nc=str(tmp_path / "ladcp_nc"),
-            ladcp_profiles_nc=str(out),
-        )
-        rc = _convert.run(self._convert_ns(cfg, ladcp=True, force=True))
-        assert rc == 0
-        assert out.exists()
-
-    def test_convert_ladcp_missing_dir_errors(self, tmp_path):
-        """Explicit --ladcp without ladcp_dir configured is an error."""
-        cfg = self._write_cfg(tmp_path)
-        rc = _convert.run(self._convert_ns(cfg, ladcp=True))
-        assert rc == 1
-
-    def test_pipeline_skips_silently_when_not_required(self):
-        """run's opportunistic build skips (rc 0) when no LADCP is configured."""
-        assert _convert.run_ladcp_pipeline({}, required=False) == 0
-
-    def test_pipeline_partial_keys_skip_when_not_required(self):
-        """During run, ladcp_dir but no output keys skips (rc 0), never aborts."""
-        rc = _convert.run_ladcp_pipeline(
-            {"ladcp_dir": str(_FIXTURES_LADCP)}, required=False
-        )
-        assert rc == 0
-
-    def test_pipeline_partial_keys_error_when_required(self):
-        """Explicit convert --ladcp with ladcp_dir but no output keys is an error."""
-        rc = _convert.run_ladcp_pipeline(
-            {"ladcp_dir": str(_FIXTURES_LADCP)}, required=True
-        )
-        assert rc == 1
-
-    def test_convert_prints_deprecation_notice(self, tmp_path, capsys):
-        """`ctdcast convert` still works but points users to `process`."""
-        cfg = self._write_cfg(tmp_path, profiles_nc=str(tmp_path / "profiles.nc"))
-        _convert.run(self._convert_ns(cfg, profiles=True, force=True))
-        err = capsys.readouterr().err
-        assert "deprecated" in err
-        assert "process" in err
 
 
 class TestProcess:

@@ -14,7 +14,6 @@ from types import SimpleNamespace
 
 import yaml
 
-from ctdcast.reports._anchors import LEGACY_ANCHORS
 from ctdcast.reports._vendored.design_tokens import SLOTS
 from ctdcast.reports.section import (
     SECTION_DEFAULT,
@@ -41,12 +40,6 @@ def test_registry_ids_match_profile_references() -> None:
         p for sec in SECTION_DEFAULT.entries for p in sec.panels if isinstance(p, str)
     }
     assert referenced <= set(SECTION_PANELS)
-
-
-def test_section_ids_have_a_legacy_anchor_alias() -> None:
-    """D3: each section id is a LEGACY_ANCHORS target, so old #s-* links resolve."""
-    ids = {sec.id for sec in SECTION_DEFAULT.entries}
-    assert ids <= set(LEGACY_ANCHORS.values())
 
 
 def test_section_ids_and_titles_are_unique() -> None:
@@ -103,13 +96,6 @@ def test_no_unavailable_stub_on_complete_fixture(tmp_path: Path) -> None:
     assert "applicable but unavailable" not in html
 
 
-def test_legacy_anchor_spans_emitted_for_rendered_sections(tmp_path: Path) -> None:
-    """Old #s-* anchors alias every rendered section (map/physics/biogeo/ladcp/ts)."""
-    html = _render(tmp_path)
-    for old in ("s-map", "s-physics", "s-biogeo", "s-ladcp", "s-ts"):
-        assert f'id="{old}"' in html
-
-
 def test_vmin_override_by_suffixed_name_reaches_both_pages(monkeypatch, tmp_path):
     """A vmin override keyed by the suffixed form (``ctd_oxygen_1``) is honoured on
     both the section page and the cruise overview.
@@ -155,7 +141,7 @@ def test_vmin_override_by_suffixed_name_reaches_both_pages(monkeypatch, tmp_path
         _FIX / "nc",
         tmp_path / "ov",
         profiles_path=_PROFILES,
-        section_yaml=_SECTIONS,
+        groupings_yaml=_SECTIONS,
         force=True,
         vmin_override=override,
         generate={

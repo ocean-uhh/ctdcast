@@ -49,7 +49,7 @@ def _deprecated(old: str, new: str) -> None:
     from ctdcast.config.loader import ConfigDeprecationWarning
 
     warnings.warn(
-        f"config: `{old}` is deprecated and will be removed in the next release; use `{new}`.",
+        f"config: `{old}` is deprecated and will be removed in 0.7.0; use `{new}`.",
         ConfigDeprecationWarning,
         stacklevel=4,
     )

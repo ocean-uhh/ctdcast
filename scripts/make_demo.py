@@ -147,7 +147,7 @@ if __name__ == "__main__":
             stage_root,
             OUT_DIR,
             profiles_path=PROFILES_NC,
-            section_yaml=SECTIONS_YAML,
+            groupings_yaml=SECTIONS_YAML,
             ladcp_dir=LADCP_DIR,
             ladcp_profiles_path=ladcp_profiles,
             generate={

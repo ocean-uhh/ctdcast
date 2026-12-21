@@ -232,7 +232,7 @@ def run(args: argparse.Namespace) -> int:
         if data.get("profiles_nc")
         else nc_dir / "profiles.nc"
     )
-    section_yaml: Path | None = groupings_path(data)
+    groupings_yaml: Path | None = groupings_path(data)
     ladcp_dir: Path | None = Path(data["ladcp_dir"]) if data.get("ladcp_dir") else None
     _ladcp_root = data.get("ladcp_root") or data.get("ladcp_nc")
     ladcp_profiles_path: Path | None = (
@@ -332,7 +332,7 @@ def run(args: argparse.Namespace) -> int:
         nc_dir,
         out_dir,
         profiles_path=profiles_path,
-        section_yaml=section_yaml,
+        groupings_yaml=groupings_yaml,
         ladcp_dir=ladcp_dir,
         ladcp_profiles_path=ladcp_profiles_path,
         ladcp_pattern=ladcp_pattern,

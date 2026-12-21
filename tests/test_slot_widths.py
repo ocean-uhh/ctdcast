@@ -80,7 +80,7 @@ def report_dir(tmp_path_factory) -> Path:
         _FIX / "nc",
         out,
         profiles_path=out / "profiles.nc",
-        section_yaml=out / "ctd_sections.yaml",
+        groupings_yaml=out / "ctd_sections.yaml",
         ladcp_dir=_FIX / "ladcp",
         force=True,
     )

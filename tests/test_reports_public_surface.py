@@ -4,7 +4,7 @@ A module under ``reports/`` is public (no leading underscore) iff something
 outside ``reports/`` imports it; the page builders (``index``, ``cast``,
 ``section``, ``timeseries``, ``dataset``, ``cruise_map``, ``qc_tables``) and
 ``design`` are public, and private helpers (``_plots``, ``_navs``, ``_figdebug``,
-``_sensors``, ``_anchors``, ``_format``, ``_env``) stay internal to the package.
+``_sensors``, ``_format``, ``_env``) stay internal to the package.
 
 This test guards that *production* code — ``ctdcast/`` outside ``reports/`` —
 reaches ``reports/`` only through its public surface.  Two deliberate exemptions:

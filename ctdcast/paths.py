@@ -96,7 +96,7 @@ def is_given(value: object) -> bool:
 
 
 #: Config keys that name a file but are not data (the cast groupings), resolved the same way.
-CONFIG_FILE_KEYS: tuple[str, ...] = ("groupings_yaml", "section_yaml")
+CONFIG_FILE_KEYS: tuple[str, ...] = ("groupings_yaml",)
 
 #: A paths file's name ends with this; ``<config stem>.paths.yaml`` beside a config is read
 #: with it.

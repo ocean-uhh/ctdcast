@@ -250,20 +250,6 @@ def serial_slug(serial: str) -> str:
     return re.sub(r"[^0-9A-Za-z]", "_", serial)
 
 
-def sanitize_serial(serial: str) -> str:
-    """Return :func:`serial_slug` of ``serial``; deprecated alias, removed in 0.5.0.
-
-    ``sanitize``/``sanitise`` is a British/American variant word, so the family uses one
-    spelling-neutral name (``serial_slug``) for the filename/variable-safe form.
-    """
-    warnings.warn(
-        "sanitize_serial is deprecated and will be removed in 0.5.0; use serial_slug.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return serial_slug(serial)
-
-
 def catalog_var_name(role: str, serial: str) -> str:
     """Return the sensor-catalog variable name ``SENSOR_<TYPE>_<SERIAL>``.
 

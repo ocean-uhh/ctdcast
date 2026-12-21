@@ -84,7 +84,6 @@ reads, so a stray directory never changes what a cruise is read from.
      - no
      - Path to the cast-groupings file (conventionally ``ctd_groupings.yaml``)
        defining ``sections:`` and ``timeseries:``.  Required for section pages.
-       Superseded spelling: ``section_yaml``, still accepted.
    * - ``profiles_nc``
      - no
      - Override for the compiled profiles path.  Derived as

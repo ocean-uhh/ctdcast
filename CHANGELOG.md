@@ -65,17 +65,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A relative path in the config's `data:` block, `output.dir` or `cruise_info.institutions_file` is relative to the config file, not the current folder (#74).
 - Files store science values as float32 and QC flags as int8; time and position stay float64 (#69).
+- `ctdcast convert` and the `data.section_yaml` config key are removed; see *Removed*.
 
 ### Deprecated
 
 - Data paths in a config's `data:` block and `output.dir`: give them in the paths file (`ctdcast paths <config>`); no longer read from 0.7.0.
-- `processing.preferred_pair`, `preferred_oxygen`, `clock`, `qc` and `calibration.conductivity_slope` warn until the next release; use the top-level blocks and `data_processing.slope_offset` (#68).
+- `processing.preferred_pair`, `preferred_oxygen`, `clock`, `qc` and `calibration.conductivity_slope` warn and are removed in 0.7.0; use the top-level blocks and `data_processing.slope_offset` (#68).
+- The old CLI flag spellings (`--cast`, `--stations` and others) now name their removal: 0.6.0.
+
+### Removed
+
+- `ctdcast convert`; use `ctdcast process --stage ...`.
+- Config key `data.section_yaml` (now an error) and `report(section_yaml=)`; use `groupings_yaml`.
+- `config.sensors.sanitize_serial`; use `serial_slug`.
+- The `#s-*` page-anchor aliases on report pages.
 
 ### Fixed
 
+- CI jobs stop after 20 minutes (30 for the coverage gate, 15 for integration) instead of GitHub's 360.
 - CNV columns in seconds (`timeQ`, `timeY`) are read as numbers on older xarray too, without a FutureWarning.
 - Each command prints config deprecation warnings, once each, including #68's `processing.*` keys; Python hid them before.
-- `convert --ladcp` reads the LADCP root from `ladcp_root` or the paths file's `ladcp_proc_dir`, not only `ladcp_nc`.
 - Require `seabirdscientific>=3.1.4`, whose SBE 43 hysteresis now matches ctdcast's (Application Note 64-3).
 
 ---

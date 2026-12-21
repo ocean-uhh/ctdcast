@@ -8,47 +8,29 @@ from pathlib import Path
 import pytest
 
 from ctdcast.config.loader import (
+    ConfigError,
     SectionsConfig,
     groupings_path,
-    warn_section_yaml_deprecated,
+    load_cruise_config,
 )
 
 
-def test_warn_section_yaml_deprecated_names_replacement_and_version() -> None:
-    """The shared helper emits one DeprecationWarning naming groupings_yaml and 0.5.0."""
-    with pytest.warns(
-        DeprecationWarning, match=r"section_yaml.*0\.5\.0.*groupings_yaml"
-    ):
-        warn_section_yaml_deprecated()
-
-
-def test_groupings_path_prefers_groupings_yaml_without_warning() -> None:
-    """``groupings_yaml`` is used as-is; the deprecated key is not consulted, so no warning."""
+def test_groupings_path_reads_groupings_yaml() -> None:
+    """``groupings_yaml`` is returned as a path; no key gives ``None``."""
     with warnings.catch_warnings():
-        warnings.simplefilter("error")  # any DeprecationWarning would fail here
+        warnings.simplefilter("error")
         assert groupings_path({"groupings_yaml": "g.yaml"}) == Path("g.yaml")
     assert groupings_path({}) is None
 
 
-def test_groupings_path_accepts_section_yaml_with_deprecation_warning() -> None:
-    """``section_yaml`` config key still resolves but warns (the loader caller)."""
-    with pytest.warns(
-        DeprecationWarning, match=r"section_yaml.*0\.5\.0.*groupings_yaml"
+def test_section_yaml_key_is_an_error(tmp_path: Path) -> None:
+    """The removed ``section_yaml`` key stops the load and names its replacement."""
+    cfg = tmp_path / "cruise.yaml"
+    cfg.write_text("data:\n  section_yaml: s.yaml\n")
+    with pytest.raises(
+        ConfigError, match=r"section_yaml was removed in 0\.5\.0.*groupings_yaml"
     ):
-        result = groupings_path({"section_yaml": "s.yaml"})
-    assert result == Path("s.yaml")
-
-
-def test_report_section_yaml_parameter_warns(tmp_path: Path) -> None:
-    """The programmatic ``report(section_yaml=...)`` parameter warns (the index.report caller)."""
-    from ctdcast.reports.index import report
-
-    nc_dir = tmp_path / "nc"
-    nc_dir.mkdir()  # empty: report discovers no casts and returns without heavy work
-    groupings = tmp_path / "g.yaml"
-    groupings.write_text("sections: {}\ntimeseries: {}\ncruise_info: {}\n")
-    with pytest.warns(DeprecationWarning, match="section_yaml"):
-        report(nc_dir, tmp_path / "out", section_yaml=groupings)
+        load_cruise_config(cfg)
 
 
 def test_from_yaml_roundtrip(tmp_path: Path) -> None:

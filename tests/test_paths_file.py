@@ -147,7 +147,7 @@ def test_paths_file_anywhere_after_the_command():
     ]
 
 
-@pytest.mark.parametrize("command", ["convert", "draft", "init", "list", "inspect"])
+@pytest.mark.parametrize("command", ["draft", "init", "list", "inspect"])
 def test_commands_without_paths_option_are_left_alone(command):
     argv = [command, "c.paths.yaml", "c.yaml"]
     assert move_paths_file(argv) == argv

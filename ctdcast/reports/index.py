@@ -19,7 +19,7 @@ from ctdcast.analysis.derive import derive_teos10_profiles as add_teos10_profile
 from ctdcast.analysis.derive import fill_oxygen_composite
 from ctdcast.analysis.geometry import distance_from_km
 from ctdcast.config.global_attrs import cruise_name
-from ctdcast.config.loader import SectionsConfig, warn_section_yaml_deprecated
+from ctdcast.config.loader import SectionsConfig
 from ctdcast.config.parameters import (
     SECTION_BIOGEO_VARS,
     SECTION_PHYSICS_VARS,
@@ -94,7 +94,6 @@ def report(
     *,
     profiles_path: Path | None = None,
     groupings_yaml: Path | None = None,
-    section_yaml: Path | None = None,
     ladcp_dir: Path | None = None,
     ladcp_profiles_path: Path | None = None,
     ladcp_pattern: str | None = None,
@@ -128,9 +127,6 @@ def report(
     groupings_yaml:
         Cast groupings — ``sections:`` and ``timeseries:``. Conventionally
         ``ctd_groupings.yaml``.
-    section_yaml:
-        Superseded spelling of *groupings_yaml*; accepted, and used only when
-        *groupings_yaml* is absent.
     ladcp_dir:
         Directory containing processed LADCP ``.mat`` files named ``NNN.mat``
         or ``NNNb.mat`` (letter-suffix variants supported).
@@ -198,13 +194,6 @@ def report(
         can exit non-zero when a requested page could not be generated.
 
     """
-    # `groupings_yaml` names what the file actually holds -- sections *and*
-    # timeseries.  `section_yaml` named half of it; accepted with a deprecation
-    # warning until 0.5.0 (same notice as the config-key path in config.loader).
-    if groupings_yaml is None and section_yaml is not None:
-        warn_section_yaml_deprecated()
-    groupings_yaml = groupings_yaml or section_yaml
-
     cfg = config if config is not None else DEFAULT_REPORT_CONFIG
     _figdebug.clear()  # reset the per-figure debug registry for this build
     _failed = 0
