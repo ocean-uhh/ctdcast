@@ -82,7 +82,7 @@ Examples:
     return parser
 
 
-def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to split
+def run(args: argparse.Namespace) -> int:
     """Execute ``ctdcast validate``."""
     errors: list[str] = []
     warnings: list[str] = []
@@ -128,6 +128,41 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
     nc_dir: Path | None = _paths.ctd_root
     out_dir: Path | None = Path(output["dir"]) if output.get("dir") else None
 
+    _check_write_folders(_paths, out_dir, errors, warnings)
+    _check_profiles(data, _paths, gen_cfg, errors, warnings)
+    _check_cruise_info(cfg.get("cruise_info") or {}, errors, warnings)
+    sections_cfg = _load_groupings(data, gen_cfg, errors, warnings)
+    _check_gebco(data, warnings)
+    if out_dir is not None:
+        _check_out_dir(out_dir, errors)
+    expanded_sections = _check_sections(sections_cfg, errors, warnings)
+    # Strict: verify the station numbers in groupings_yaml exist under the root
+    if args.strict and nc_dir and nc_dir.exists() and expanded_sections:
+        _check_section_casts_exist(nc_dir, expanded_sections, errors)
+    _check_preferred_sensors(cfg, nc_dir, errors, warnings)
+
+    return _report(errors, warnings)
+
+
+def _report(errors: list[str], warnings: list[str]) -> int:
+    """Print the warnings and errors and return the exit code."""
+    for w in warnings:
+        print(f"  WARNING: {w}")
+    for e in errors:
+        print(f"  ERROR: {e}", file=sys.stderr)
+
+    if errors:
+        print(f"\nValidation failed: {len(errors)} error(s).", file=sys.stderr)
+        return 1
+
+    print("\nValidation passed.")
+    return 0
+
+
+def _check_write_folders(
+    paths: StagePaths, out_dir: Path | None, errors: list[str], warnings: list[str]
+) -> None:
+    """Check the folders ctdcast writes into: the LADCP root, the report folder, the CTD root."""
     # ctd_root, ladcp_root and output.dir are folders ctdcast WRITES INTO, so a fresh,
     # valid config points at folders that do not exist yet: that is a warning naming every
     # folder the first run creates, so a typo shows in the list.  It is an error only when
@@ -135,61 +170,73 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
     # that is not mounted, where a run would otherwise write to the local disk.  The same
     # check stops `process` before it creates a stage folder.
     for label, folder in (
-        ("data.ladcp_root", _paths.ladcp_root),
+        ("data.ladcp_root", paths.ladcp_root),
         ("output.dir", out_dir),
     ):
         if folder is not None:
             _check_output_folder(label, folder, errors, warnings)
-    if nc_dir is not None:
-        if not nc_dir.exists():
-            _check_output_folder("data.ctd_root", nc_dir, errors, warnings)
+    if paths.ctd_root is not None:
+        _check_ctd_root(paths.ctd_root, errors, warnings)
+
+
+def _check_ctd_root(nc_dir: Path, errors: list[str], warnings: list[str]) -> None:
+    """Check the CTD root: not there yet, empty, or holding readable cast files."""
+    if not nc_dir.exists():
+        _check_output_folder("data.ctd_root", nc_dir, errors, warnings)
+    else:
+        nc_files = sorted(nc_dir.glob("stage*/*.nc")) or sorted(nc_dir.glob("*.nc"))
+        if not nc_files:
+            warnings.append(
+                f"data.ctd_root holds no per-cast .nc files, in stage1/…stage3/ "
+                f"or directly: {nc_dir}. Run `ctdcast process --stage 1` first."
+            )
         else:
-            nc_files = sorted(nc_dir.glob("stage*/*.nc")) or sorted(nc_dir.glob("*.nc"))
-            if not nc_files:
-                warnings.append(
-                    f"data.ctd_root holds no per-cast .nc files, in stage1/…stage3/ "
-                    f"or directly: {nc_dir}. Run `ctdcast process --stage 1` first."
+            # Report casts and stage files separately: with per-stage files the
+            # file count is casts x stages, so a bare "364 cast file(s)" for a
+            # 182-cast cruise reads as twice as many casts as exist.  The
+            # per-stage breakdown is also the answer to "how far has this
+            # cruise been processed".
+            _casts = {
+                parsed[0]
+                for f in nc_files
+                if (parsed := cast_id_from_name(f.stem)) is not None
+            }
+            _by_stage: dict[str, int] = {}
+            for f in nc_files:
+                _by_stage[f.parent.name if f.parent != nc_dir else "flat"] = (
+                    _by_stage.get(f.parent.name if f.parent != nc_dir else "flat", 0)
+                    + 1
                 )
-            else:
-                # Report casts and stage files separately: with per-stage files the
-                # file count is casts x stages, so a bare "364 cast file(s)" for a
-                # 182-cast cruise reads as twice as many casts as exist.  The
-                # per-stage breakdown is also the answer to "how far has this
-                # cruise been processed".
-                _casts = {
-                    parsed[0]
-                    for f in nc_files
-                    if (parsed := cast_id_from_name(f.stem)) is not None
-                }
-                _by_stage: dict[str, int] = {}
-                for f in nc_files:
-                    _by_stage[f.parent.name if f.parent != nc_dir else "flat"] = (
-                        _by_stage.get(
-                            f.parent.name if f.parent != nc_dir else "flat", 0
-                        )
-                        + 1
-                    )
-                _detail = ", ".join(
-                    f"{name} {count}" for name, count in sorted(_by_stage.items())
-                )
-                print(
-                    f"  ctd_root: {len(_casts)} cast(s), "
-                    f"{len(nc_files)} stage file(s) — {_detail}"
-                )
-                # Try opening the first cast
-                try:
-                    import xarray as xr
+            _detail = ", ".join(
+                f"{name} {count}" for name, count in sorted(_by_stage.items())
+            )
+            print(
+                f"  ctd_root: {len(_casts)} cast(s), "
+                f"{len(nc_files)} stage file(s) — {_detail}"
+            )
+            # Try opening the first cast
+            try:
+                import xarray as xr
 
-                    with xr.open_dataset(
-                        nc_files[0], engine="netcdf4", decode_timedelta=False
-                    ):
-                        pass
-                    print(f"  first cast opens ok: {nc_files[0].name}")
-                except Exception as exc:  # noqa: BLE001
-                    errors.append(
-                        f"first cast netCDF unreadable: {nc_files[0].name}: {exc}"
-                    )
+                with xr.open_dataset(
+                    nc_files[0], engine="netcdf4", decode_timedelta=False
+                ):
+                    pass
+                print(f"  first cast opens ok: {nc_files[0].name}")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(
+                    f"first cast netCDF unreadable: {nc_files[0].name}: {exc}"
+                )
 
+
+def _check_profiles(
+    data: dict,
+    paths: StagePaths,
+    gen_cfg: dict,
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Check the compiled profiles file the section and time-series pages read."""
     # profiles_nc
     need_profiles = gen_cfg.get("sections", True) or gen_cfg.get("timeseries", True)
     # Derived from the root unless a config names it explicitly.  The distinction
@@ -199,7 +246,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
     # error (a wrong path); a derived path that is simply not built yet is a
     # warning (run the profiles stage before reporting).
     profiles_explicit = data.get("profiles_nc")
-    profiles_raw = str(_paths.profiles_path) if _paths.profiles_path else None
+    profiles_raw = str(paths.profiles_path) if paths.profiles_path else None
     if need_profiles and not profiles_raw:
         warnings.append(
             "data.profiles_nc not set; sections and timeseries pages will be skipped"
@@ -216,9 +263,11 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
                 "'process --stage profiles' before generating a report"
             )
 
-    # cruise_info: contributors, creator, institutions
-    cruise_info = cfg.get("cruise_info") or {}
 
+def _check_cruise_info(
+    cruise_info: dict, errors: list[str], warnings: list[str]
+) -> None:
+    """Check the cruise name, the EXPOCODE parts and the contributors."""
     # Nothing names the cruise -> every page header and the compiled file read
     # UNKCRUISE.  Worth a warning rather than a silent default: the failure is
     # cosmetic-looking but it reaches the published file, and the usual cause is
@@ -270,6 +319,11 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
                 f"{n_inst} institution(s) resolved"
             )
 
+
+def _load_groupings(
+    data: dict, gen_cfg: dict, errors: list[str], warnings: list[str]
+) -> dict:
+    """Check and read the groupings file."""
     # groupings_yaml (sections + timeseries) — both page types read this file, so
     # mirror need_profiles above and require it when either is enabled.
     need_groupings = gen_cfg.get("sections", True) or gen_cfg.get("timeseries", True)
@@ -290,6 +344,11 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
             except yaml.YAMLError as exc:
                 errors.append(f"data.groupings_yaml parse error: {exc}")
 
+    return sections_cfg
+
+
+def _check_gebco(data: dict, warnings: list[str]) -> None:
+    """Warn when a configured GEBCO file is missing."""
     # gebco_nc (optional, just warn if set but missing)
     gebco_raw = data.get("gebco_nc")
     if gebco_raw:
@@ -301,17 +360,23 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
         else:
             print(f"  gebco_nc: ok ({gebco_path})")
 
-    # output dir
-    if out_dir is not None:
-        if out_dir.exists() and not out_dir.is_dir():
-            errors.append(f"output.dir exists but is not a directory: {out_dir}")
-        elif output_folder_problem(out_dir)[0] != "error":
-            try:
-                out_dir.mkdir(parents=True, exist_ok=True)
-                print(f"  output.dir: ok ({out_dir})")
-            except OSError as exc:
-                errors.append(f"output.dir not writable: {exc}")
 
+def _check_out_dir(out_dir: Path, errors: list[str]) -> None:
+    """Check that the report folder is a folder and can be created."""
+    if out_dir.exists() and not out_dir.is_dir():
+        errors.append(f"output.dir exists but is not a directory: {out_dir}")
+    elif output_folder_problem(out_dir)[0] != "error":
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            print(f"  output.dir: ok ({out_dir})")
+        except OSError as exc:
+            errors.append(f"output.dir not writable: {exc}")
+
+
+def _check_sections(
+    sections_cfg: dict, errors: list[str], warnings: list[str]
+) -> dict[str, list[tuple[int, str]]]:
+    """Expand and check each section's ``cast_numbers`` and ``key_cast``."""
     # Validate each section's cast_numbers: expand once, reporting a malformed
     # spec as an error and duplicated casts as a warning (duplicates are allowed
     # but will double-plot).
@@ -333,34 +398,55 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
                 f"section '{sec_name}': duplicate cast(s) {dupes} listed more "
                 "than once (will be plotted more than once)"
             )
-        # key_cast, if set, must be a SINGLE cast that is one of the section's casts.
-        key_cfg = sec_cfg.get("key_cast")
-        if key_cfg is not None:
-            try:
-                key_ids = expand_cast_ids([key_cfg])
-            except ValueError:
-                key_ids = []
-            if len(key_ids) != 1:
+        _check_key_cast(sec_name, sec_cfg.get("key_cast"), expanded, errors)
+    return expanded_sections
+
+
+def _check_key_cast(
+    sec_name: str,
+    key_cfg: object,
+    expanded: list[tuple[int, str]],
+    errors: list[str],
+) -> None:
+    """Check that a section's ``key_cast``, if set, is one of its casts."""
+    # key_cast, if set, must be a SINGLE cast that is one of the section's casts.
+    if key_cfg is None:
+        return
+    try:
+        key_ids = expand_cast_ids([key_cfg])
+    except ValueError:
+        key_ids = []
+    if len(key_ids) != 1:
+        errors.append(
+            f"section '{sec_name}': key_cast {key_cfg!r} must be a single "
+            "cast (an int or a 'NNNb' string), not a range or list."
+        )
+    elif key_ids[0] not in expanded:
+        errors.append(
+            f"section '{sec_name}': key_cast {key_cfg!r} is not one of "
+            "the section's cast_numbers."
+        )
+
+
+def _check_section_casts_exist(
+    nc_dir: Path,
+    expanded_sections: dict[str, list[tuple[int, str]]],
+    errors: list[str],
+) -> None:
+    """Check that each section's casts have files under the CTD root (``--strict``)."""
+    nc_cast_nums = _parse_cast_nums_from_dir(nc_dir)
+    for sec_name, cast_list in expanded_sections.items():
+        for cast_num, _suffix in cast_list:
+            if cast_num not in nc_cast_nums:
                 errors.append(
-                    f"section '{sec_name}': key_cast {key_cfg!r} must be a single "
-                    "cast (an int or a 'NNNb' string), not a range or list."
-                )
-            elif key_ids[0] not in expanded:
-                errors.append(
-                    f"section '{sec_name}': key_cast {key_cfg!r} is not one of "
-                    "the section's cast_numbers."
+                    f"section '{sec_name}': cast {cast_num} not found in {nc_dir}"
                 )
 
-    # Strict: verify the station numbers in groupings_yaml exist under the root
-    if args.strict and nc_dir and nc_dir.exists() and expanded_sections:
-        nc_cast_nums = _parse_cast_nums_from_dir(nc_dir)
-        for sec_name, cast_list in expanded_sections.items():
-            for cast_num, _suffix in cast_list:
-                if cast_num not in nc_cast_nums:
-                    errors.append(
-                        f"section '{sec_name}': cast {cast_num} not found in {nc_dir}"
-                    )
 
+def _check_preferred_sensors(
+    cfg: dict, nc_dir: Path | None, errors: list[str], warnings: list[str]
+) -> None:
+    """Reconcile the preferred-sensor declaration with the per-cast sensor serials."""
     # Preferred-sensor declaration (preferred_sensor.tc / preferred_sensor.oxygen)
     # reconciled against the per-cast sensor serials, so a bad declaration surfaces here
     # rather than at compile.  Read-only: warnings, never an error.  Uses the same
@@ -371,7 +457,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
         errors.append(str(exc))
         processing_cfg = {}
     if (
-        nc_dir
+        nc_dir is not None
         and nc_dir.exists()
         and any(processing_cfg.get(g.config_key) for g in GROUPS)
     ):
@@ -380,19 +466,6 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901  # complexity 49; to spl
             warnings.extend(
                 validate_preferred_against_catalog(processing_cfg, catalog_by_cast)
             )
-
-    # Report
-    for w in warnings:
-        print(f"  WARNING: {w}")
-    for e in errors:
-        print(f"  ERROR: {e}", file=sys.stderr)
-
-    if errors:
-        print(f"\nValidation failed: {len(errors)} error(s).", file=sys.stderr)
-        return 1
-
-    print("\nValidation passed.")
-    return 0
 
 
 def _read_catalog_by_cast(nc_dir: Path, warnings: list[str]) -> dict[int, list[dict]]:

@@ -275,6 +275,34 @@ def test_institution_on_a_person_is_rejected():
     assert any("does not belong on a person" in e for e in errors)
 
 
+def test_contributor_errors_keep_their_order():
+    """Role errors come before the stray-institution error, which comes before email and ORCID."""
+    ci = _cruise_info(
+        contributors=[
+            {
+                "name": "A Person",
+                "role": 8,
+                "institution": "uhh",
+                "email": "not-an-address",
+            }
+        ]
+    )
+    errors, _ = check_contributors(ci)
+    at = {
+        key: next(i for i, e in enumerate(errors) if key in e)
+        for key in (
+            "parsed as int",
+            "does not belong on a person",
+            "not a valid address",
+        )
+    }
+    assert (
+        at["parsed as int"]
+        < at["does not belong on a person"]
+        < at["not a valid address"]
+    )
+
+
 def test_unknown_institution_slug_is_an_error():
     ci = _cruise_info(institutions=["uhh", "nope"])
     errors, _ = check_contributors(ci)

@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `ctdcast report` no longer says "LADCP available, use --force" for a cast page that already shows velocity; the check read an anchor removed in 0.5.0 (#PR).
+
+### Changed
+
+- Split the six most complex functions (`check_contributors`, `validate`, `report`, stage-1 normalise, the stage-3 record rows, init's group detection) into helpers; output unchanged (#PR).
+
 ## [0.5.0] — 2026-12-21
 
 Raw `.hex` processing (stages 1–3) has not yet been compared end to end with Sea-Bird's own processing on a full cruise; check results against Sea-Bird CNVs before relying on them.

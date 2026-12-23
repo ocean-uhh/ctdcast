@@ -83,3 +83,51 @@ def test_empty_ts_omits_the_section() -> None:
     """An empty T–S group drops the section rather than stubbing it."""
     report = resolve_index(_ctx(ts=False))
     assert "ts_diagram" not in {s.id for s in report.sections}
+
+
+def test_has_velocity_section_reads_the_section_id(tmp_path):
+    """A built page with the velocity section is recognised by its heading id, not the old anchor."""
+    from ctdcast.reports.index import _has_velocity_section
+
+    with_velocity = tmp_path / "with.html"
+    with_velocity.write_text('<h2 id="velocity">6 Velocity (bottom track)</h2>')
+    old_anchor_only = tmp_path / "old.html"
+    old_anchor_only.write_text('<span id="s-ladcp"></span><h2 id="hydrography">1</h2>')
+    assert _has_velocity_section(with_velocity)
+    assert not _has_velocity_section(old_anchor_only)
+
+
+def test_a_page_that_fails_to_import_does_not_stop_the_others(
+    tmp_path, monkeypatch, capsys
+):
+    """A processing page that cannot be imported is reported FAILED; the sensors page is still built."""
+    import sys
+
+    from ctdcast.config.report_config import DEFAULT_REPORT_CONFIG
+    from ctdcast.reports import _sensors, index
+
+    built = []
+    monkeypatch.setattr(index, "inventory_sources", lambda *_a: ([], True))
+    monkeypatch.setattr(
+        _sensors, "generate_sensors_page", lambda *a, **_k: built.append(a[1].name)
+    )
+    monkeypatch.setitem(sys.modules, "ctdcast.reports.processing", None)
+    build = index._PageBuild(
+        out_dir=tmp_path,
+        force=False,
+        skip_existing=False,
+        profiles_path=tmp_path / "profiles.nc",
+        ladcp_dir=None,
+        ladcp_pattern=None,
+        vmin_override={},
+        vmax_override={},
+        dbar_step=1,
+        cruise_info={},
+        inventory=None,
+        generated_at="now",
+        cfg=DEFAULT_REPORT_CONFIG,
+    )
+    failed = index._build_inventory_pages(build, "X", None, tmp_path / "missing.nc")
+    assert failed == 1
+    assert built == ["sbe_sensors.html"]
+    assert "processing.html: FAILED" in capsys.readouterr().out
