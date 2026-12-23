@@ -88,7 +88,7 @@ _CLOCK_SLOT = "full"
 __all__ = ["report"]
 
 
-def report(  # noqa: C901  # complexity 50; to split
+def report(
     nc_dir: Path,
     out_dir: Path,
     *,
@@ -196,27 +196,7 @@ def report(  # noqa: C901  # complexity 50; to split
     """
     cfg = config if config is not None else DEFAULT_REPORT_CONFIG
     _figdebug.clear()  # reset the per-figure debug registry for this build
-    _failed = 0
-    gen: dict[str, bool] = {
-        "stations": True,
-        "sections": True,
-        "timeseries": True,
-        "index": True,
-        "map": True,
-    }
-    if generate is not None:
-        gen.update(generate)
-    if cast_filter is not None:
-        gen = {
-            "stations": True,
-            "sections": False,
-            "timeseries": False,
-            "index": False,
-            "map": False,
-        }
-
-    vmin_override = vmin_override or {}
-    vmax_override = vmax_override or {}
+    gen = _pages_to_build(generate, cast_filter)
 
     # Resolve the build stamp once so every page in this suite carries the same
     # value (and a fixed stamp, for the reproducible demo, is honoured everywhere).
@@ -242,20 +222,151 @@ def report(  # noqa: C901  # complexity 50; to split
         SectionsConfig.from_yaml(groupings_yaml) if groupings_yaml else SectionsConfig()
     )
 
-    # cruise_info: explicit param wins; YAML cruise_info: block is the fallback.
-    # None  → not provided: use YAML block entirely.
-    # {}    → explicitly empty: suppress YAML block (caller opted out).
-    # {...} → caller-provided: merge YAML as base, caller's keys override.
-    if cruise_info is None:
-        cruise_info = _sections_cfg.cruise_info
-    elif cruise_info:
-        cruise_info = {**_sections_cfg.cruise_info, **cruise_info}
-    # else: cruise_info == {} → keep as-is, YAML block suppressed
+    cruise_info = _merged_cruise_info(cruise_info, _sections_cfg.cruise_info)
 
+    loaded = _read_report_meta(nc_dir, profiles_path)
+    if loaded is None:
+        return None
+    all_meta, have_per_cast, station_pages_note = loaded
+    _nc_cruise = all_meta[0].get("cruise") if all_meta else None
+    cruise = cruise_name(cruise_info) or _nc_cruise or UNKNOWN_CRUISE_ID
+
+    if cfg.gebco_path is not None:
+        _preload_cruise_gebco(cfg.gebco_path, all_meta)
+
+    build = _PageBuild(
+        out_dir=out_dir,
+        force=force,
+        skip_existing=skip_existing,
+        profiles_path=profiles_path,
+        ladcp_dir=ladcp_dir,
+        ladcp_pattern=ladcp_pattern,
+        vmin_override=vmin_override or {},
+        vmax_override=vmax_override or {},
+        dbar_step=dbar_step,
+        cruise_info=cruise_info,
+        inventory=inventory_datasets,
+        generated_at=generated_at,
+        cfg=cfg,
+    )
+    _failed = 0
+
+    if gen["stations"] and have_per_cast:
+        n_failed = _write_station_pages(
+            build,
+            all_meta,
+            cast_filter,
+            nc_dir=nc_dir,
+            cast_notes=_cruise_cast_notes(_sections_cfg),
+            sal_range=sal_range,
+            trim_soak=trim_soak,
+            drop_stub=drop_stub,
+        )
+        if n_failed is None:
+            return None
+        _failed += n_failed
+
+    sections_cfg: dict[str, Any] = _sections_cfg.sections
+    timeseries_cfg: dict[str, Any] = _sections_cfg.timeseries
+
+    if gen["sections"]:
+        _failed += _write_group_pages(
+            build,
+            sections_cfg,
+            generate_section_page,
+            kind="section",
+            folder="sections",
+            style=section_style,
+        )
+
+    if gen["timeseries"] and timeseries_cfg:
+        _failed += _write_group_pages(
+            build,
+            timeseries_cfg,
+            generate_timeseries_page,
+            kind="timeseries",
+            folder="timeseries",
+            style=timeseries_style,
+            all_meta=all_meta,
+        )
+
+    if gen["index"]:
+        _failed += _write_inventory_pages(build, cruise, ladcp_profiles_path, fits_path)
+        _write_index_pages(
+            build,
+            all_meta,
+            sections_cfg,
+            timeseries_cfg,
+            cruise,
+            nc_dir=nc_dir,
+            ladcp_profiles_path=ladcp_profiles_path,
+            section_style=section_style,
+            have_per_cast=have_per_cast,
+            station_pages_note=station_pages_note,
+        )
+
+    if gen["map"]:
+        _failed += _write_map_page(build, all_meta, sections_cfg, cruise, ship_track_nc)
+
+    print(f"\nReport written to {out_dir}/index.html")
+    return _failed
+
+
+@dataclasses.dataclass(frozen=True)
+class _PageBuild:
+    """Settings shared by every page of one :func:`report` run."""
+
+    out_dir: Path
+    force: bool
+    skip_existing: bool
+    profiles_path: Path | None
+    ladcp_dir: Path | None
+    ladcp_pattern: str | None
+    vmin_override: dict[str, float]
+    vmax_override: dict[str, float]
+    dbar_step: int
+    cruise_info: dict[str, Any]
+    inventory: Any
+    generated_at: str
+    cfg: ReportConfig
+
+
+def _pages_to_build(
+    generate: dict[str, bool] | None, cast_filter: int | list[int] | None
+) -> dict[str, bool]:
+    """Return which page types to build: all by default, only stations for one cast."""
+    if cast_filter is not None:
+        return {
+            "stations": True,
+            "sections": False,
+            "timeseries": False,
+            "index": False,
+            "map": False,
+        }
+    gen = dict.fromkeys(("stations", "sections", "timeseries", "index", "map"), True)
+    if generate is not None:
+        gen.update(generate)
+    return gen
+
+
+def _merged_cruise_info(
+    cruise_info: dict[str, Any] | None, from_groupings: dict[str, Any]
+) -> dict[str, Any]:
+    """Combine the caller's ``cruise_info`` with the groupings file's block."""
+    if cruise_info is None:
+        return from_groupings
+    if cruise_info:
+        return {**from_groupings, **cruise_info}
+    return cruise_info
+
+
+def _read_report_meta(
+    nc_dir: Path, profiles_path: Path | None
+) -> tuple[list[dict[str, Any]], bool, str | None] | None:
+    """Read the cast metadata from the per-cast files, or from the compiled profiles."""
     cast_files = _select_cast_files(nc_dir)
-    have_per_cast = bool(cast_files)
     station_pages_note: str | None = None
-    if have_per_cast:
+    if cast_files:
         print(f"Found {len(cast_files)} cast files")
         all_meta_raw = [_read_cast_meta(p) for p in cast_files]
         all_meta = sorted(
@@ -303,46 +414,43 @@ def report(  # noqa: C901  # complexity 50; to split
     if not all_meta:
         print(f"No casts found for {nc_dir}")
         return None
-    _nc_cruise = all_meta[0].get("cruise") if all_meta else None
-    cruise = cruise_name(cruise_info) or _nc_cruise or UNKNOWN_CRUISE_ID
+    return all_meta, bool(cast_files), station_pages_note
 
-    # Pre-load GEBCO for the cruise area into memory so every map figure
-    # subsets from numpy arrays rather than reopening the file from disk.
+
+def _preload_cruise_gebco(gebco_path: Path, all_meta: list[dict[str, Any]]) -> None:
+    """Load GEBCO for the cruise maps' framed extent into memory, once."""
     from ctdcast.analysis.bathymetry import preload_gebco
 
-    _gebco_path = cfg.gebco_path
-    if _gebco_path is not None and all_meta:
-        _cast_lats = [
-            m["lat"] for m in all_meta if np.isfinite(m.get("lat", float("nan")))
-        ]
-        _cast_lons = [
-            m["lon"] for m in all_meta if np.isfinite(m.get("lon", float("nan")))
-        ]
-        if _cast_lats:
-            # The cruise maps frame to a square (in Mercator proportion) around
-            # the data plus up to a ~30% margin.  Preload that framed extent, not
-            # just the raw data box, so the bathymetry fills each map instead of
-            # leaving a grey border — most visible for a tall cruise, where the
-            # square widens longitude well past the data.
-            from ctdcast.plotters.maps import (
-                GEBCO_RENDER_PAD,
-                square_map_limits,
-            )
+    _cast_lats = [m["lat"] for m in all_meta if np.isfinite(m.get("lat", float("nan")))]
+    _cast_lons = [m["lon"] for m in all_meta if np.isfinite(m.get("lon", float("nan")))]
+    if not _cast_lats:
+        return
+    # The cruise maps frame to a square (in Mercator proportion) around
+    # the data plus up to a ~30% margin.  Preload that framed extent, not
+    # just the raw data box, so the bathymetry fills each map instead of
+    # leaving a grey border — most visible for a tall cruise, where the
+    # square widens longitude well past the data.
+    from ctdcast.plotters.maps import (
+        GEBCO_RENDER_PAD,
+        square_map_limits,
+    )
 
-            _la0, _la1 = float(min(_cast_lats)), float(max(_cast_lats))
-            _lo0, _lo1 = float(min(_cast_lons)), float(max(_cast_lons))
-            _mrg = max(0.5, max(_la1 - _la0, _lo1 - _lo0) * 0.30)
-            _cos = float(max(0.15, np.cos(np.radians((_la0 + _la1) / 2.0))))
-            _py0, _py1, _px0, _px1 = square_map_limits(
-                _la0 - _mrg, _la1 + _mrg, _lo0 - _mrg, _lo1 + _mrg, _cos
-            )
-            _t0 = perf_counter()
-            preload_gebco(_gebco_path, _py0, _py1, _px0, _px1, margin=GEBCO_RENDER_PAD)
-            print(f"  GEBCO preloaded ({perf_counter() - _t0:.1f}s)")
+    _la0, _la1 = float(min(_cast_lats)), float(max(_cast_lats))
+    _lo0, _lo1 = float(min(_cast_lons)), float(max(_cast_lons))
+    _mrg = max(0.5, max(_la1 - _la0, _lo1 - _lo0) * 0.30)
+    _cos = float(max(0.15, np.cos(np.radians((_la0 + _la1) / 2.0))))
+    _py0, _py1, _px0, _px1 = square_map_limits(
+        _la0 - _mrg, _la1 + _mrg, _lo0 - _mrg, _lo1 + _mrg, _cos
+    )
+    _t0 = perf_counter()
+    preload_gebco(gebco_path, _py0, _py1, _px0, _px1, margin=GEBCO_RENDER_PAD)
+    print(f"  GEBCO preloaded ({perf_counter() - _t0:.1f}s)")
 
-    # Build cruise-wide cast_notes mapping from all sections and timeseries.
+
+def _cruise_cast_notes(sections: SectionsConfig) -> dict[int, list[str]]:
+    """Gather each cast's notes from every section and time series."""
     all_cast_notes: dict[int, list[str]] = {}
-    for _grp_dict in (_sections_cfg.sections, _sections_cfg.timeseries):
+    for _grp_dict in (sections.sections, sections.timeseries):
         for _cfg in _grp_dict.values():
             if not isinstance(_cfg, dict):
                 continue
@@ -351,428 +459,436 @@ def report(  # noqa: C901  # complexity 50; to split
                 all_cast_notes.setdefault(_cn_int, [])
                 if _note and _note not in all_cast_notes[_cn_int]:
                     all_cast_notes[_cn_int].append(str(_note))
+    return all_cast_notes
 
-    if gen["stations"] and have_per_cast:
-        _t0 = perf_counter()
-        cast_num_strs = [m["cast_num_str"] for m in all_meta]
-        _cast_set: set[int] | None = (
-            {cast_filter}
-            if isinstance(cast_filter, int)
-            else set(cast_filter)
-            if cast_filter is not None
-            else None
+
+def _has_velocity_plot(page: Path) -> bool:
+    """Return whether a built page shows a velocity figure, not only a stub, in its velocity section."""
+    _, heading, body = page.read_bytes().partition(b'<h2 id="velocity">')
+    velocity_body = body.split(b"<h2", 1)[0]
+    return bool(heading) and b'<img src="data:image/png;base64,' in velocity_body
+
+
+def _is_missing_ladcp(page: Path, ladcp_paths: tuple[Path, ...]) -> bool:
+    """Return whether a page has LADCP to show that it lacks: no velocity figure, or older than a file."""
+    if not ladcp_paths or not page.exists():
+        return False
+    if not _has_velocity_plot(page):
+        return True
+    page_mtime = page.stat().st_mtime
+    return any(path.stat().st_mtime > page_mtime for path in ladcp_paths)
+
+
+def _group_ladcp_paths(
+    build: _PageBuild, group_cfg: dict[str, Any]
+) -> tuple[Path, ...]:
+    """Return the LADCP files found for a section's or time series' casts."""
+    if build.ladcp_dir is None:
+        return ()
+    found = (
+        find_ladcp_file(build.ladcp_dir, cast_number, ladcp_pattern=build.ladcp_pattern)
+        for cast_number in expand_cast_numbers(group_cfg.get("cast_numbers", []))
+    )
+    return tuple(path for path in found if path is not None)
+
+
+def _page_status(
+    skip_reason: str | None,
+    out_page: Path | None,
+    *,
+    force: bool,
+    is_new: bool,
+    new_detail: str,
+    updated_detail: str,
+) -> tuple[str, bool]:
+    """Return the status line of one page and whether it failed."""
+    if skip_reason:
+        return skip_reason, False
+    if out_page is None:
+        return "FAILED", True
+    if force:
+        return "regenerated (forced)", False
+    if is_new:
+        return f"regenerated (new) [{new_detail}]", False
+    return f"regenerated (source updated) [{updated_detail}]", False
+
+
+def _write_station_pages(
+    build: _PageBuild,
+    all_meta: list[dict[str, Any]],
+    cast_filter: int | list[int] | None,
+    *,
+    nc_dir: Path,
+    cast_notes: dict[int, list[str]],
+    sal_range: tuple[float, float] | None,
+    trim_soak: bool,
+    drop_stub: bool,
+) -> int | None:
+    """Build the station page of each cast (or of *cast_filter*); return the failures, or None to stop."""
+    _t0 = perf_counter()
+    cast_num_strs = [m["cast_num_str"] for m in all_meta]
+    _cast_set: set[int] | None = (
+        {cast_filter}
+        if isinstance(cast_filter, int)
+        else set(cast_filter)
+        if cast_filter is not None
+        else None
+    )
+    targets = [m for m in all_meta if _cast_set is None or m["cast_num"] in _cast_set]
+    if _cast_set is not None and not targets:
+        print(f"Cast(s) {cast_filter} not found in {nc_dir}")
+        return None
+    failed = 0
+    for meta in targets:
+        orig_i = all_meta.index(meta)
+        prev_cast_str = cast_num_strs[orig_i - 1] if orig_i > 0 else None
+        next_cast_str = (
+            cast_num_strs[orig_i + 1] if orig_i < len(all_meta) - 1 else None
         )
-        targets = [
-            m for m in all_meta if _cast_set is None or m["cast_num"] in _cast_set
-        ]
-        if _cast_set is not None and not targets:
-            print(f"Cast(s) {cast_filter} not found in {nc_dir}")
-            return None
-        for meta in targets:
-            orig_i = all_meta.index(meta)
-            prev_cast_str = cast_num_strs[orig_i - 1] if orig_i > 0 else None
-            next_cast_str = (
-                cast_num_strs[orig_i + 1] if orig_i < len(all_meta) - 1 else None
-            )
-            _expected = out_dir / "casts" / f"cast_{meta['cast_num_str']}.html"
-            _was_new = not _expected.exists()
-            _html_mtime_str = _fmt_mtime(
-                _expected
-            )  # capture before page is (re)written
+        _expected = build.out_dir / "casts" / f"cast_{meta['cast_num_str']}.html"
+        _was_new = not _expected.exists()
+        _html_mtime_str = _fmt_mtime(_expected)  # capture before page is (re)written
 
-            # Resolve LADCP mat path before the skip check so it feeds the mtime comparison.
-            _mat: Path | None = None
-            if ladcp_dir is not None:
-                _mat = find_ladcp_file(
-                    ladcp_dir, meta["cast_num"], meta["cast_suffix"], ladcp_pattern
-                )
-
-            _extra: tuple[Path, ...] = (_mat,) if _mat is not None else ()
-            _skip_reason = _mtime_skip_reason(
-                _expected, meta["path"], force, *_extra, skip_existing=skip_existing
+        # Resolve LADCP mat path before the skip check so it feeds the mtime comparison.
+        _mat: Path | None = None
+        if build.ladcp_dir is not None:
+            _mat = find_ladcp_file(
+                build.ladcp_dir,
+                meta["cast_num"],
+                meta["cast_suffix"],
+                build.ladcp_pattern,
             )
 
-            _ladcp_note = ""
-            if (
-                _skip_reason
-                and _mat is not None
-                and _expected.exists()
-                and b"s-ladcp" not in _expected.read_bytes()
-            ):
-                _ladcp_note = " — LADCP available, use --force"
-
-            out_page = generate_station_page(
-                meta["path"],
-                out_dir,
-                all_meta,
-                prev_cast_str=prev_cast_str,
-                next_cast_str=next_cast_str,
-                force=force or not _skip_reason,
-                ladcp_dir=ladcp_dir,
-                ladcp_pattern=ladcp_pattern,
-                cast_num_str=meta["cast_num_str"],
-                sal_range=sal_range,
-                trim_soak=trim_soak,
-                cast_notes=all_cast_notes.get(meta["cast_num"]),
-                cruise_info=cruise_info,
-                drop_stub=drop_stub,
-                inventory=inventory_datasets,
-                generated_at=generated_at,
-                cfg=cfg,
-            )
-            if _skip_reason:
-                _status = _skip_reason + _ladcp_note
-            elif out_page is None:
-                _status = "FAILED"
-                _failed += 1
-            elif force:
-                _status = "regenerated (forced)"
-            elif _was_new:
-                _ladcp_part = f", ladcp: {_fmt_mtime(_mat)}" if _mat else ""
-                _status = (
-                    f"regenerated (new) [nc: {_fmt_mtime(meta['path'])}{_ladcp_part}]"
-                )
-            else:
-                _ladcp_part = f", ladcp: {_fmt_mtime(_mat)}" if _mat else ""
-                _status = (
-                    f"regenerated (source updated)"
-                    f" [html: {_html_mtime_str},"
-                    f" nc: {_fmt_mtime(meta['path'])}{_ladcp_part}]"
-                )
-            print(f"  cast {meta['cast_num_str']}: {_status}")
-        print(f"  [casts: {perf_counter() - _t0:.1f}s]")
-
-    sections_cfg: dict[str, Any] = _sections_cfg.sections
-    timeseries_cfg: dict[str, Any] = _sections_cfg.timeseries
-
-    if gen["sections"]:
-        _t0 = perf_counter()
-        _sec_names = list(sections_cfg.keys())
-        for _sec_i, (sec_name, sec_cfg) in enumerate(sections_cfg.items()):
-            _sec_prev = _sec_names[_sec_i - 1] if _sec_i > 0 else None
-            _sec_next = _sec_names[_sec_i + 1] if _sec_i < len(_sec_names) - 1 else None
-            _expected = out_dir / "sections" / f"section_{sec_name}.html"
-            _sec_was_new = not _expected.exists()
-            _sec_html_mtime_str = _fmt_mtime(_expected)
-            _src = profiles_path if profiles_path is not None else _expected
-            _sec_skip = _mtime_skip_reason(
-                _expected, _src, force, skip_existing=skip_existing
-            )
-            _sec_note = ""
-            if _sec_skip and ladcp_dir is not None:
-                _sec_casts = expand_cast_numbers(sec_cfg.get("cast_numbers", []))
-                if (
-                    any(
-                        find_ladcp_file(ladcp_dir, cn, ladcp_pattern=ladcp_pattern)
-                        is not None
-                        for cn in _sec_casts
-                    )
-                    and _expected.exists()
-                    and b"s-ladcp" not in _expected.read_bytes()
-                ):
-                    _sec_note = " — LADCP available, use --force"
-            out_page = generate_section_page(
-                sec_name,
-                sec_cfg,
-                profiles_path,
-                out_dir,
-                force=force or not _sec_skip,
-                section_style=section_style,
-                vmin_override=vmin_override,
-                vmax_override=vmax_override,
-                ladcp_dir=ladcp_dir,
-                ladcp_pattern=ladcp_pattern,
-                dbar_step=dbar_step,
-                prev_name=_sec_prev,
-                next_name=_sec_next,
-                cruise_info=cruise_info,
-                inventory=inventory_datasets,
-                generated_at=generated_at,
-                cfg=cfg,
-            )
-            if _sec_skip:
-                _sec_status = _sec_skip + _sec_note
-            elif out_page is None:
-                _sec_status = "FAILED"
-                _failed += 1
-            elif force:
-                _sec_status = "regenerated (forced)"
-            elif _sec_was_new:
-                _sec_status = f"regenerated (new) [src: {_fmt_mtime(_src)}]"
-            else:
-                _sec_status = (
-                    f"regenerated (source updated)"
-                    f" [html: {_sec_html_mtime_str}, src: {_fmt_mtime(_src)}]"
-                )
-            print(f"  section {sec_name}: {_sec_status}")
-        print(f"  [sections: {perf_counter() - _t0:.1f}s]")
-
-    if gen["timeseries"] and timeseries_cfg:
-        _t0 = perf_counter()
-        _ts_names = list(timeseries_cfg.keys())
-        for _ts_i, (ts_name, ts_cfg) in enumerate(timeseries_cfg.items()):
-            _ts_prev = _ts_names[_ts_i - 1] if _ts_i > 0 else None
-            _ts_next = _ts_names[_ts_i + 1] if _ts_i < len(_ts_names) - 1 else None
-            _expected = out_dir / "timeseries" / f"timeseries_{ts_name}.html"
-            _ts_was_new = not _expected.exists()
-            _ts_html_mtime_str = _fmt_mtime(_expected)
-            _src = profiles_path if profiles_path is not None else _expected
-            _ts_skip = _mtime_skip_reason(
-                _expected, _src, force, skip_existing=skip_existing
-            )
-            _ts_note = ""
-            if _ts_skip and ladcp_dir is not None:
-                _ts_casts = expand_cast_numbers(ts_cfg.get("cast_numbers", []))
-                if (
-                    any(
-                        find_ladcp_file(ladcp_dir, cn, ladcp_pattern=ladcp_pattern)
-                        is not None
-                        for cn in _ts_casts
-                    )
-                    and _expected.exists()
-                    and b"s-ladcp" not in _expected.read_bytes()
-                ):
-                    _ts_note = " — LADCP available, use --force"
-            out_page = generate_timeseries_page(
-                ts_name,
-                ts_cfg,
-                profiles_path,
-                out_dir,
-                force=force or not _ts_skip,
-                section_style=timeseries_style,
-                vmin_override=vmin_override,
-                vmax_override=vmax_override,
-                all_meta=all_meta,
-                ladcp_dir=ladcp_dir,
-                ladcp_pattern=ladcp_pattern,
-                dbar_step=dbar_step,
-                prev_name=_ts_prev,
-                next_name=_ts_next,
-                cruise_info=cruise_info,
-                inventory=inventory_datasets,
-                generated_at=generated_at,
-                cfg=cfg,
-            )
-            if _ts_skip:
-                _ts_status = _ts_skip + _ts_note
-            elif out_page is None:
-                _ts_status = "FAILED"
-                _failed += 1
-            elif force:
-                _ts_status = "regenerated (forced)"
-            elif _ts_was_new:
-                _ts_status = f"regenerated (new) [src: {_fmt_mtime(_src)}]"
-            else:
-                _ts_status = (
-                    f"regenerated (source updated)"
-                    f" [html: {_ts_html_mtime_str}, src: {_fmt_mtime(_src)}]"
-                )
-            print(f"  timeseries {ts_name}: {_ts_status}")
-        print(f"  [timeseries: {perf_counter() - _t0:.1f}s]")
-
-    if gen["index"]:
-        # Generate a netCDF inventory page per compiled dataset present.  Both the
-        # strip pills (``inventory_datasets``, built at the top of report()) and this
-        # generation loop read the same existence rule via inventory_sources(), so a
-        # strip pill can never point at a page that was not generated, or vice versa.
-        _dataset_srcs, _has_sensors = inventory_sources(
-            profiles_path, ladcp_profiles_path
+        _extra: tuple[Path, ...] = (_mat,) if _mat is not None else ()
+        _skip_reason = _mtime_skip_reason(
+            _expected,
+            meta["path"],
+            build.force,
+            *_extra,
+            skip_existing=build.skip_existing,
         )
+        _ladcp_note = ""
+        if _skip_reason and _mat is not None and _is_missing_ladcp(_expected, (_mat,)):
+            _ladcp_note = " — LADCP available, use --force"
 
-        for _src in _dataset_srcs:
-            _href = f"{_src.stem}_inventory.html"
-            _t0 = perf_counter()
-            try:
-                from ctdcast.reports.dataset import generate_dataset_page
-
-                generate_dataset_page(
-                    _src,
-                    out_dir / _href,
-                    title=f"{_src.name} — {cruise} data inventory",
-                    cruise=cruise,
-                    nav_prefix="",
-                    show_nav=True,
-                    inventory_pills=inventory_datasets,
-                    current_href=_href,
-                    generated_at=generated_at,
-                    # The profiles inventory points at the sensors page for its sensor
-                    # variables rather than repeating the tables there.
-                    sensors_href=(
-                        "sbe_sensors.html"
-                        if _has_sensors and Path(_src) == Path(profiles_path)
-                        else None
-                    ),
-                )
-                print(f"  [{_href}: {perf_counter() - _t0:.1f}s]")
-            except Exception:  # noqa: BLE001
-                import traceback
-
-                print(f"  {_href}: FAILED")
-                _failed += 1
-                traceback.print_exc()
-
-        # SBE sensors page — reads the sensor catalog/linkage from profiles.nc and
-        # renders the configuration / inventory / rewiring tables.
-        if _has_sensors:
-            _t0 = perf_counter()
-            try:
-                from ctdcast.reports._sensors import generate_sensors_page
-
-                generate_sensors_page(
-                    Path(profiles_path),
-                    out_dir / "sbe_sensors.html",
-                    cruise=cruise,
-                    nav_prefix="",
-                    show_nav=True,
-                    inventory_pills=inventory_datasets,
-                    current_href="sbe_sensors.html",
-                    generated_at=generated_at,
-                    inventory_href=f"{Path(profiles_path).stem}_inventory.html",
-                )
-                print(f"  [sbe_sensors.html: {perf_counter() - _t0:.1f}s]")
-            except Exception:  # noqa: BLE001
-                import traceback
-
-                print("  sbe_sensors.html: FAILED")
-                _failed += 1
-                traceback.print_exc()
-
-            # Processing page — every step applied, by run of casts, from the
-            # processing_record the profiles compile stores per cast.
-            _t0 = perf_counter()
-            try:
-                from ctdcast.reports.processing import (
-                    PROCESSING_HREF,
-                    generate_processing_page,
-                )
-
-                generate_processing_page(
-                    Path(profiles_path),
-                    out_dir / PROCESSING_HREF,
-                    cruise=cruise,
-                    nav_prefix="",
-                    show_nav=True,
-                    inventory_pills=inventory_datasets,
-                    current_href=PROCESSING_HREF,
-                    generated_at=generated_at,
-                )
-                print(f"  [{PROCESSING_HREF}: {perf_counter() - _t0:.1f}s]")
-            except Exception:  # noqa: BLE001
-                import traceback
-
-                print("  processing.html: FAILED")
-                _failed += 1
-                traceback.print_exc()
-
-        if fits_path is not None and fits_path.exists():
-            _t0 = perf_counter()
-            try:
-                from ctdcast.reports.corrections import generate_corrections_page
-
-                generate_corrections_page(
-                    fits_path,
-                    out_dir / CORRECTIONS_TS_HREF,
-                    cruise=cruise,
-                    inventory_pills=inventory_datasets,
-                    generated_at=generated_at,
-                )
-                print(f"  [{CORRECTIONS_TS_HREF}: {perf_counter() - _t0:.1f}s]")
-            except Exception:  # noqa: BLE001
-                import traceback
-
-                print(f"  {CORRECTIONS_TS_HREF}: FAILED")
-                _failed += 1
-                traceback.print_exc()
-
-        _t0 = perf_counter()
-        _write_index(
+        out_page = generate_station_page(
+            meta["path"],
+            build.out_dir,
             all_meta,
-            sections_cfg,
-            cruise,
-            out_dir,
-            force,
-            profiles_path=profiles_path,
-            ladcp_profiles_path=ladcp_profiles_path,
-            section_style=section_style,
-            vmin_override=vmin_override,
-            vmax_override=vmax_override,
-            cruise_info=cruise_info,
-            timeseries_cfg=timeseries_cfg,
-            inventory_datasets=inventory_datasets,
-            station_pages_note=station_pages_note,
-            generated_at=generated_at,
-            cfg=cfg,
+            prev_cast_str=prev_cast_str,
+            next_cast_str=next_cast_str,
+            force=build.force or not _skip_reason,
+            ladcp_dir=build.ladcp_dir,
+            ladcp_pattern=build.ladcp_pattern,
+            cast_num_str=meta["cast_num_str"],
+            sal_range=sal_range,
+            trim_soak=trim_soak,
+            cast_notes=cast_notes.get(meta["cast_num"]),
+            cruise_info=build.cruise_info,
+            drop_stub=drop_stub,
+            inventory=build.inventory,
+            generated_at=build.generated_at,
+            cfg=build.cfg,
         )
-        print(f"  [index.html: {perf_counter() - _t0:.1f}s]")
-        _t0 = perf_counter()
-        _write_stations_list(
-            all_meta,
-            cruise,
-            out_dir,
-            sections_cfg=sections_cfg,
-            timeseries_cfg=timeseries_cfg,
-            ladcp_dir=ladcp_dir,
-            ladcp_pattern=ladcp_pattern,
-            cruise_info=cruise_info,
-            no_station_pages=not have_per_cast,
-            nc_dir=nc_dir,
-            inventory_datasets=inventory_datasets,
-            generated_at=generated_at,
-            cfg=cfg,
+        _ladcp_part = f", ladcp: {_fmt_mtime(_mat)}" if _mat else ""
+        _status, _page_failed = _page_status(
+            _skip_reason + _ladcp_note if _skip_reason else None,
+            out_page,
+            force=build.force,
+            is_new=_was_new,
+            new_detail=f"nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
+            updated_detail=f"html: {_html_mtime_str}, nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
         )
-        print(f"  [casts.html: {perf_counter() - _t0:.1f}s]")
-        _t0 = perf_counter()
-        _write_sections_list(
-            sections_cfg,
-            cruise,
-            out_dir,
-            all_meta=all_meta,
-            ladcp_dir=ladcp_dir,
-            cruise_info=cruise_info,
-            inventory_datasets=inventory_datasets,
-            generated_at=generated_at,
-            cfg=cfg,
-        )
-        print(f"  [sections.html: {perf_counter() - _t0:.1f}s]")
-        _t0 = perf_counter()
-        _write_timeseries_list(
-            timeseries_cfg,
-            cruise,
-            out_dir,
-            all_meta=all_meta,
-            ladcp_dir=ladcp_dir,
-            cruise_info=cruise_info,
-            inventory_datasets=inventory_datasets,
-            generated_at=generated_at,
-            cfg=cfg,
-        )
-        print(f"  [timeseries.html: {perf_counter() - _t0:.1f}s]")
+        failed += _page_failed
+        print(f"  cast {meta['cast_num_str']}: {_status}")
+    print(f"  [casts: {perf_counter() - _t0:.1f}s]")
+    return failed
 
-    if gen["map"]:
-        try:
-            from ctdcast.reports.cruise_map import generate_leaflet_map
 
-            lf_out = generate_leaflet_map(
-                all_meta,
-                sections_cfg,
-                out_dir,
-                force=force,
-                ship_track_nc=ship_track_nc,
+def _write_group_pages(
+    build: _PageBuild,
+    groups: dict[str, Any],
+    page_fn: Any,  # noqa: ANN401  # generate_section_page or generate_timeseries_page
+    *,
+    kind: str,
+    folder: str,
+    style: str,
+    **extra: Any,  # noqa: ANN401  # passed through to page_fn
+) -> int:
+    """Build the page of each section or time series."""
+    _t0 = perf_counter()
+    names = list(groups.keys())
+    failed = 0
+    for i, (name, group_cfg) in enumerate(groups.items()):
+        _expected = build.out_dir / folder / f"{kind}_{name}.html"
+        _was_new = not _expected.exists()
+        _html_mtime_str = _fmt_mtime(_expected)
+        _src = build.profiles_path if build.profiles_path is not None else _expected
+        ladcp_paths = _group_ladcp_paths(build, group_cfg)
+        _skip = _mtime_skip_reason(
+            _expected,
+            _src,
+            build.force,
+            *ladcp_paths,
+            skip_existing=build.skip_existing,
+        )
+        _note = ""
+        if _skip and _is_missing_ladcp(_expected, ladcp_paths):
+            _note = " — LADCP available, use --force"
+        out_page = page_fn(
+            name,
+            group_cfg,
+            build.profiles_path,
+            build.out_dir,
+            force=build.force or not _skip,
+            section_style=style,
+            vmin_override=build.vmin_override,
+            vmax_override=build.vmax_override,
+            ladcp_dir=build.ladcp_dir,
+            ladcp_pattern=build.ladcp_pattern,
+            dbar_step=build.dbar_step,
+            prev_name=names[i - 1] if i > 0 else None,
+            next_name=names[i + 1] if i < len(names) - 1 else None,
+            cruise_info=build.cruise_info,
+            inventory=build.inventory,
+            generated_at=build.generated_at,
+            cfg=build.cfg,
+            **extra,
+        )
+        _status, _page_failed = _page_status(
+            _skip + _note if _skip else None,
+            out_page,
+            force=build.force,
+            is_new=_was_new,
+            new_detail=f"src: {_fmt_mtime(_src)}",
+            updated_detail=f"html: {_html_mtime_str}, src: {_fmt_mtime(_src)}",
+        )
+        failed += _page_failed
+        print(f"  {kind} {name}: {_status}")
+    print(f"  [{folder}: {perf_counter() - _t0:.1f}s]")
+    return failed
+
+
+def _try_page(href: str, make: Any) -> int:  # noqa: ANN401  # a no-argument callable
+    """Run one page builder, print its time or its failure, and return 1 if it failed."""
+    _t0 = perf_counter()
+    try:
+        make()
+    except Exception:  # noqa: BLE001  # one page's failure must not stop the others
+        import traceback
+
+        print(f"  {href}: FAILED")
+        traceback.print_exc()
+        return 1
+    print(f"  [{href}: {perf_counter() - _t0:.1f}s]")
+    return 0
+
+
+def _write_inventory_pages(
+    build: _PageBuild,
+    cruise: str,
+    ladcp_profiles_path: Path | None,
+    fits_path: Path,
+) -> int:
+    """Build the netCDF inventory, SBE sensors, processing and corrections pages."""
+    profiles_path = build.profiles_path
+    out_dir = build.out_dir
+    # Generate a netCDF inventory page per compiled dataset present.  Both the
+    # strip pills (``inventory_datasets``, built at the top of report()) and this
+    # generation loop read the same existence rule via inventory_sources(), so a
+    # strip pill can never point at a page that was not generated, or vice versa.
+    _dataset_srcs, _has_sensors = inventory_sources(profiles_path, ladcp_profiles_path)
+    failed = 0
+    # Each page's import and arguments sit inside the callable _try_page runs, so a
+    # page that fails to set up is reported FAILED and the others are still built.
+    for _src in _dataset_srcs:
+        _href = f"{_src.stem}_inventory.html"
+
+        def make_dataset_page(_src: Path = _src, _href: str = _href) -> None:
+            from ctdcast.reports.dataset import generate_dataset_page
+
+            generate_dataset_page(
+                _src,
+                out_dir / _href,
+                title=f"{_src.name} — {cruise} data inventory",
                 cruise=cruise,
-                inventory=inventory_datasets,
-                generated_at=generated_at,
-                cfg=cfg,
+                nav_prefix="",
+                show_nav=True,
+                inventory_pills=build.inventory,
+                current_href=_href,
+                generated_at=build.generated_at,
+                # The profiles inventory points at the sensors page for its sensor
+                # variables rather than repeating the tables there.
+                sensors_href=(
+                    "sbe_sensors.html"
+                    if _has_sensors and Path(_src) == Path(profiles_path)
+                    else None
+                ),
             )
-            print(f"  leaflet map: {'regenerated' if lf_out else 'skipped (no casts)'}")
-        except Exception:  # noqa: BLE001
-            import traceback
 
-            print("  leaflet map: FAILED")
-            _failed += 1
-            traceback.print_exc()
+        failed += _try_page(_href, make_dataset_page)
 
-    print(f"\nReport written to {out_dir}/index.html")
-    return _failed
+    # SBE sensors page — reads the sensor catalog/linkage from profiles.nc and
+    # renders the configuration / inventory / rewiring tables.  Processing page —
+    # every step applied, by run of casts, from the processing_record the profiles
+    # compile stores per cast.
+    if _has_sensors:
+
+        def make_sensors_page() -> None:
+            from ctdcast.reports._sensors import generate_sensors_page
+
+            generate_sensors_page(
+                Path(profiles_path),
+                out_dir / "sbe_sensors.html",
+                cruise=cruise,
+                nav_prefix="",
+                show_nav=True,
+                inventory_pills=build.inventory,
+                current_href="sbe_sensors.html",
+                generated_at=build.generated_at,
+                inventory_href=f"{Path(profiles_path).stem}_inventory.html",
+            )
+
+        def make_processing_page() -> None:
+            from ctdcast.reports.processing import (
+                PROCESSING_HREF,
+                generate_processing_page,
+            )
+
+            generate_processing_page(
+                Path(profiles_path),
+                out_dir / PROCESSING_HREF,
+                cruise=cruise,
+                nav_prefix="",
+                show_nav=True,
+                inventory_pills=build.inventory,
+                current_href=PROCESSING_HREF,
+                generated_at=build.generated_at,
+            )
+
+        failed += _try_page("sbe_sensors.html", make_sensors_page)
+        failed += _try_page("processing.html", make_processing_page)
+
+    if fits_path.exists():
+
+        def make_corrections_page() -> None:
+            from ctdcast.reports.corrections import generate_corrections_page
+
+            generate_corrections_page(
+                fits_path,
+                out_dir / CORRECTIONS_TS_HREF,
+                cruise=cruise,
+                inventory_pills=build.inventory,
+                generated_at=build.generated_at,
+            )
+
+        failed += _try_page(CORRECTIONS_TS_HREF, make_corrections_page)
+    return failed
+
+
+def _write_index_pages(
+    build: _PageBuild,
+    all_meta: list[dict[str, Any]],
+    sections_cfg: dict[str, Any],
+    timeseries_cfg: dict[str, Any],
+    cruise: str,
+    *,
+    nc_dir: Path,
+    ladcp_profiles_path: Path | None,
+    section_style: str,
+    have_per_cast: bool,
+    station_pages_note: str | None,
+) -> None:
+    """Write the cruise index and the cast, section and time-series list pages."""
+    shared = {
+        "cruise_info": build.cruise_info,
+        "inventory_datasets": build.inventory,
+        "generated_at": build.generated_at,
+        "cfg": build.cfg,
+    }
+    _t0 = perf_counter()
+    _write_index(
+        all_meta,
+        sections_cfg,
+        cruise,
+        build.out_dir,
+        build.force,
+        profiles_path=build.profiles_path,
+        ladcp_profiles_path=ladcp_profiles_path,
+        section_style=section_style,
+        vmin_override=build.vmin_override,
+        vmax_override=build.vmax_override,
+        timeseries_cfg=timeseries_cfg,
+        station_pages_note=station_pages_note,
+        **shared,
+    )
+    print(f"  [index.html: {perf_counter() - _t0:.1f}s]")
+    _t0 = perf_counter()
+    _write_stations_list(
+        all_meta,
+        cruise,
+        build.out_dir,
+        sections_cfg=sections_cfg,
+        timeseries_cfg=timeseries_cfg,
+        ladcp_dir=build.ladcp_dir,
+        ladcp_pattern=build.ladcp_pattern,
+        no_station_pages=not have_per_cast,
+        nc_dir=nc_dir,
+        **shared,
+    )
+    print(f"  [casts.html: {perf_counter() - _t0:.1f}s]")
+    _t0 = perf_counter()
+    _write_sections_list(
+        sections_cfg,
+        cruise,
+        build.out_dir,
+        all_meta=all_meta,
+        ladcp_dir=build.ladcp_dir,
+        **shared,
+    )
+    print(f"  [sections.html: {perf_counter() - _t0:.1f}s]")
+    _t0 = perf_counter()
+    _write_timeseries_list(
+        timeseries_cfg,
+        cruise,
+        build.out_dir,
+        all_meta=all_meta,
+        ladcp_dir=build.ladcp_dir,
+        **shared,
+    )
+    print(f"  [timeseries.html: {perf_counter() - _t0:.1f}s]")
+
+
+def _write_map_page(
+    build: _PageBuild,
+    all_meta: list[dict[str, Any]],
+    sections_cfg: dict[str, Any],
+    cruise: str,
+    ship_track_nc: Path | None,
+) -> int:
+    """Build the Leaflet cruise map and return 1 if it failed."""
+    try:
+        from ctdcast.reports.cruise_map import generate_leaflet_map
+
+        lf_out = generate_leaflet_map(
+            all_meta,
+            sections_cfg,
+            build.out_dir,
+            force=build.force,
+            ship_track_nc=ship_track_nc,
+            cruise=cruise,
+            inventory=build.inventory,
+            generated_at=build.generated_at,
+            cfg=build.cfg,
+        )
+        print(f"  leaflet map: {'regenerated' if lf_out else 'skipped (no casts)'}")
+    except Exception:  # noqa: BLE001
+        import traceback
+
+        print("  leaflet map: FAILED")
+        traceback.print_exc()
+        return 1
+    return 0
 
 
 # ---------------------------------------------------------------------------

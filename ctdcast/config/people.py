@@ -596,7 +596,7 @@ def _canonical_orcid(orcid: Any) -> str | None:  # noqa: ANN401  # possibly-malf
         return None
 
 
-def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str]]:  # noqa: C901  # complexity 49; to split
+def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Validate the ``contributors``/``creator`` block of a cruise config.
 
     Returns ``(errors, warnings)``.  Errors are conditions that would produce a
@@ -628,8 +628,6 @@ def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str
             f"Choose one of {sorted(ROLE_VOCABULARIES)}."
         )
         return errors, warnings
-    lookup = _role_lookup(vocab)
-    lead = {vocab["terms"][c] for c in _LEAD_ROLES.get(vocab_name, frozenset())}
 
     contributors = cruise_info.get("contributors")
 
@@ -644,144 +642,7 @@ def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str
         errors.append("cruise_info.contributors must be a list of mappings")
         return errors, warnings
 
-    seen_names: dict[str, Any] = {}
-    n_pi = 0
-    leads_by_scope: dict[str, int] = dict.fromkeys(PRODUCT_SCOPES, 0)
-
-    for i, entry in enumerate(contributors, start=1):
-        where = f"cruise_info.contributors[{i}]"
-        if not isinstance(entry, dict):
-            errors.append(f"{where} must be a mapping, not {type(entry).__name__}")
-            continue
-
-        name = (entry.get("name") or "").strip()
-        if not name:
-            errors.append(f"{where}: name is required")
-        else:
-            # A repeated name is how one person holds several roles: the entry
-            # is duplicated, once per role, because the parallel strings are
-            # positional and a single slot cannot carry two roles.  So this is
-            # not a duplicate -- but the identifiers must agree, or the file
-            # would assert two different ORCIDs for one name.
-            # Compare the CANONICAL form: the bare id and the orcid.org URL are
-            # the same identifier, and the docstring of `orcid_uri` promises both
-            # are accepted, so comparing raw strings would reject a config that
-            # merely typed one entry each way.
-            orcid_here = entry.get("orcid")
-            canon_here = _canonical_orcid(orcid_here)
-            if name in seen_names:
-                canon_seen = _canonical_orcid(seen_names[name])
-                if canon_here is not None and canon_seen is not None:
-                    if canon_here != canon_seen:
-                        errors.append(
-                            f"{where}: {name!r} appears more than once with "
-                            f"different ORCIDs ({seen_names[name]!r} and "
-                            f"{orcid_here!r}). Repeating a person for a second "
-                            f"role must repeat their identifiers unchanged."
-                        )
-                elif canon_here != canon_seen:
-                    # One of the two carries no ORCID: the emitted
-                    # `contributor_id` would have a filled slot and a blank one
-                    # for the same person, which reads as two people.
-                    errors.append(
-                        f"{where}: {name!r} appears more than once but only some "
-                        f"entries carry an ORCID. Repeat the identifier on every "
-                        f"entry for that person, or omit it from all of them."
-                    )
-            if canon_here is not None or name not in seen_names:
-                seen_names[name] = orcid_here
-
-        # The delimiter check — the whole reason this function exists.
-        for key in ("name", "email"):
-            value = entry.get(key)
-            if isinstance(value, str):
-                bad = [c for c in FORBIDDEN_IN_VALUE if c in value]
-                if bad:
-                    errors.append(
-                        f"{where}.{key} contains {bad!r}: {value!r}. Entries are "
-                        f"written as delimited strings, so a value containing "
-                        f"a delimiter splits into two people."
-                    )
-
-        raw_roles = entry.get("roles")
-        if isinstance(raw_roles, dict):
-            unknown = [s for s in raw_roles if s not in KNOWN_SCOPES]
-            if unknown:
-                errors.append(
-                    f"{where}.roles: unknown scope(s) {unknown}. "
-                    f"Use {list(KNOWN_SCOPES)} — 'all' for every compiled file, "
-                    f"a product key for that file only."
-                )
-
-        roles_here = entry_roles(entry)
-        if not roles_here:
-            errors.append(
-                f"{where}: at least one role is required (a {vocab_name} code or "
-                f"prefLabel), as `role:`, `roles: [...]` or `roles: {{all: [...]}}`"
-            )
-        for role in roles_here:
-            if not isinstance(role, str):
-                # YAML turns an unquoted `role: 8` into an int, and a G04 code is
-                # "008" -- zero-padded, so it can never match after str().  Say
-                # that, instead of reporting `8` as an unknown term.
-                errors.append(
-                    f"{where}: role {role!r} parsed as {type(role).__name__}, "
-                    f'not text. Quote it (role: "{role}") — {vocab_name} codes '
-                    f"are strings and may carry leading zeros."
-                )
-                continue
-            if role not in lookup:
-                errors.append(
-                    f"{where}: role {role!r} is not a {vocab_name} "
-                    f"({vocab['title']}) term. Codes: {sorted(vocab['terms'])}"
-                )
-            elif lookup[role] in lead:
-                n_pi += 1
-        # Per-product too: `entry_roles(entry)` unions every scope, so a lead
-        # scoped to one product would otherwise vouch for the other product's
-        # file, which records no lead at all.
-        for scope in PRODUCT_SCOPES:
-            for role in entry_roles(entry, scope):
-                if isinstance(role, str) and lookup.get(role) in lead:
-                    leads_by_scope[scope] += 1
-
-        if "institution" in entry:
-            errors.append(
-                f"{where}: institution does not belong on a person. The two "
-                f"lists are independent -- one person may sit at several "
-                f"institutions and one institution sends several people -- so "
-                f"list them under cruise_info.institutions instead."
-            )
-
-        email = entry.get("email")
-        if email and not _EMAIL_RE.match(str(email)):
-            errors.append(f"{where}: email {email!r} is not a valid address")
-
-        orcid = entry.get("orcid")
-        if orcid is None:
-            warnings.append(
-                f"{where} ({name}): no ORCID — confirm with the person before publishing"
-            )
-        elif not _ORCID_RE.match(str(orcid).strip()):
-            errors.append(
-                f"{where}: orcid {orcid!r} is not of the form "
-                "0000-0000-0000-000X or https://orcid.org/0000-0000-0000-000X"
-            )
-
-    if contributors and n_pi == 0:
-        warnings.append(
-            "no contributor holds a lead role (C89 PS / DI / PI / DP) — nobody "
-            "is recorded as responsible for the science or the data"
-        )
-    elif contributors:
-        bare = sorted(s for s, n in leads_by_scope.items() if n == 0)
-        if bare:
-            warnings.append(
-                f"no contributor holds a lead role in the {', '.join(bare)} "
-                f"file(s): a lead scoped to one product does not vouch for the "
-                f"other. Add a lead role under roles: {{all: [...]}} or under "
-                f"each product that needs one."
-            )
+    _check_contributor_entries(contributors, vocab_name, vocab, errors, warnings)
 
     try:
         inst_vocab_name, inst_vocab = institution_role_vocabulary(cruise_info)
@@ -795,73 +656,16 @@ def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str
             f"Choose one of {sorted(INSTITUTION_ROLE_VOCABULARIES)}."
         )
         return errors, warnings
-    inst_lookup = _role_lookup(inst_vocab)
 
-    institutions = cruise_info.get("institutions")
-    if institutions is None:
-        warnings.append(
-            "cruise_info.institutions is absent — no contributing institutions "
-            "will be recorded"
-        )
-    elif not isinstance(institutions, list):
-        errors.append("cruise_info.institutions must be a list")
-    else:
-        for i, item in enumerate(institutions, start=1):
-            resolved = resolve_institution(item, registry)
-            if resolved is None:
-                slug = item if isinstance(item, str) else item.get("slug")
-                errors.append(
-                    f"cruise_info.institutions[{i}]: {slug!r} is not in any "
-                    f"institution registry. Known: {sorted(registry)}. Define it "
-                    f"inline with `name:` and `id:`, add it to "
-                    f"~/.config/ctdcast/institutions.yaml, or point "
-                    f"`institutions_file:` at your own registry."
-                )
-                continue
-            if not resolved["name"]:
-                errors.append(f"cruise_info.institutions[{i}]: name is required")
-            if resolved["role"] not in inst_lookup:
-                errors.append(
-                    f"cruise_info.institutions[{i}]: role {resolved['role']!r} is "
-                    f"not a {inst_vocab_name} ({inst_vocab['title']}) term. "
-                    f"Codes: {sorted(inst_vocab['terms'])}"
-                )
-            for field in ("name", "id", "role"):
-                if any(c in resolved[field] for c in FORBIDDEN_IN_VALUE if c == ";"):
-                    errors.append(
-                        f"cruise_info.institutions[{i}].{field} contains ';': "
-                        f"{resolved[field]!r}"
-                    )
-            continue
-        slugs_only = [x for x in institutions if isinstance(x, str)]
-        if len(set(slugs_only)) != len(slugs_only):
-            warnings.append("cruise_info.institutions contains repeated slugs")
-
-    creator = cruise_info.get("creator")
-    if creator is None:
-        warnings.append(
-            "cruise_info.creator is absent — ACDD creator_* describes whoever "
-            "produced the file, which is a different role from PI"
-        )
-    elif not isinstance(creator, dict):
-        errors.append("cruise_info.creator must be a mapping")
-    else:
-        if not (creator.get("name") or "").strip():
-            errors.append("cruise_info.creator.name is required when creator is given")
-        ctype = creator.get("type")
-        if ctype is not None and ctype not in CREATOR_TYPES:
-            errors.append(
-                f"cruise_info.creator.type {ctype!r} is not an ACDD creator_type. "
-                f"Valid: {list(CREATOR_TYPES)}"
-            )
-        if creator.get("institution") is not None:
-            warnings.append(
-                "cruise_info.creator.institution is no longer written to the "
-                "file: institutions come from cruise_info.institutions (with "
-                "roles) so there is one structured source, and the creator is "
-                "identified by their ORCID. Remove the key, and list the "
-                "institution under institutions: if it is not there already."
-            )
+    _check_institution_list(
+        cruise_info.get("institutions"),
+        registry,
+        inst_vocab_name,
+        inst_vocab,
+        errors,
+        warnings,
+    )
+    _check_creator(cruise_info.get("creator"), errors, warnings)
 
     # CF `institution` is derived from the lead entries of `institutions:`, so
     # there is nothing to validate but that something carries the lead role.
@@ -882,6 +686,270 @@ def check_contributors(cruise_info: dict[str, Any]) -> tuple[list[str], list[str
         )
 
     return errors, warnings
+
+
+def _check_contributor_entries(
+    contributors: list[Any],
+    vocab_name: str,
+    vocab: dict[str, Any],
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Check each ``contributors`` entry, then that a lead role is held in each file."""
+    lookup = _role_lookup(vocab)
+    lead = {vocab["terms"][c] for c in _LEAD_ROLES.get(vocab_name, frozenset())}
+    seen_names: dict[str, Any] = {}
+    n_pi = 0
+    leads_by_scope: dict[str, int] = dict.fromkeys(PRODUCT_SCOPES, 0)
+
+    for i, entry in enumerate(contributors, start=1):
+        where = f"cruise_info.contributors[{i}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{where} must be a mapping, not {type(entry).__name__}")
+            continue
+        name = (entry.get("name") or "").strip()
+        if not name:
+            errors.append(f"{where}: name is required")
+        else:
+            _check_repeated_person(entry, name, where, seen_names, errors)
+        _check_entry_values(entry, where, errors)
+        n_pi += _check_entry_roles(
+            entry, where, vocab_name, vocab, lookup, lead, errors
+        )
+        # Per-product too: `entry_roles(entry)` unions every scope, so a lead
+        # scoped to one product would otherwise vouch for the other product's
+        # file, which records no lead at all.
+        for scope in PRODUCT_SCOPES:
+            for role in entry_roles(entry, scope):
+                if isinstance(role, str) and lookup.get(role) in lead:
+                    leads_by_scope[scope] += 1
+        _check_entry_identifiers(entry, where, name, errors, warnings)
+
+    if contributors and n_pi == 0:
+        warnings.append(
+            "no contributor holds a lead role (C89 PS / DI / PI / DP) — nobody "
+            "is recorded as responsible for the science or the data"
+        )
+    elif contributors:
+        bare = sorted(s for s, n in leads_by_scope.items() if n == 0)
+        if bare:
+            warnings.append(
+                f"no contributor holds a lead role in the {', '.join(bare)} "
+                f"file(s): a lead scoped to one product does not vouch for the "
+                f"other. Add a lead role under roles: {{all: [...]}} or under "
+                f"each product that needs one."
+            )
+
+
+def _check_repeated_person(
+    entry: dict[str, Any],
+    name: str,
+    where: str,
+    seen_names: dict[str, Any],
+    errors: list[str],
+) -> None:
+    """Check that a name repeated for a second role repeats its ORCID unchanged."""
+    orcid_here = entry.get("orcid")
+    canon_here = _canonical_orcid(orcid_here)
+    if name in seen_names:
+        canon_seen = _canonical_orcid(seen_names[name])
+        if canon_here is not None and canon_seen is not None:
+            if canon_here != canon_seen:
+                errors.append(
+                    f"{where}: {name!r} appears more than once with "
+                    f"different ORCIDs ({seen_names[name]!r} and "
+                    f"{orcid_here!r}). Repeating a person for a second "
+                    f"role must repeat their identifiers unchanged."
+                )
+        elif canon_here != canon_seen:
+            # One of the two carries no ORCID: the emitted
+            # `contributor_id` would have a filled slot and a blank one
+            # for the same person, which reads as two people.
+            errors.append(
+                f"{where}: {name!r} appears more than once but only some "
+                f"entries carry an ORCID. Repeat the identifier on every "
+                f"entry for that person, or omit it from all of them."
+            )
+    if canon_here is not None or name not in seen_names:
+        seen_names[name] = orcid_here
+
+
+def _check_entry_values(entry: dict[str, Any], where: str, errors: list[str]) -> None:
+    """Check one entry's delimiters and role scopes."""
+    # The delimiter check — the whole reason this validation exists.
+    for key in ("name", "email"):
+        value = entry.get(key)
+        if isinstance(value, str):
+            bad = [c for c in FORBIDDEN_IN_VALUE if c in value]
+            if bad:
+                errors.append(
+                    f"{where}.{key} contains {bad!r}: {value!r}. Entries are "
+                    f"written as delimited strings, so a value containing "
+                    f"a delimiter splits into two people."
+                )
+
+    raw_roles = entry.get("roles")
+    if isinstance(raw_roles, dict):
+        unknown = [s for s in raw_roles if s not in KNOWN_SCOPES]
+        if unknown:
+            errors.append(
+                f"{where}.roles: unknown scope(s) {unknown}. "
+                f"Use {list(KNOWN_SCOPES)} — 'all' for every compiled file, "
+                f"a product key for that file only."
+            )
+
+
+def _check_entry_roles(
+    entry: dict[str, Any],
+    where: str,
+    vocab_name: str,
+    vocab: dict[str, Any],
+    lookup: dict[str, str],
+    lead_roles: set[str],
+    errors: list[str],
+) -> int:
+    """Check one entry's roles against the vocabulary and return how many are lead roles."""
+    roles_here = entry_roles(entry)
+    if not roles_here:
+        errors.append(
+            f"{where}: at least one role is required (a {vocab_name} code or "
+            f"prefLabel), as `role:`, `roles: [...]` or `roles: {{all: [...]}}`"
+        )
+    n_lead = 0
+    for role in roles_here:
+        if not isinstance(role, str):
+            # YAML turns an unquoted `role: 8` into an int, and a G04 code is
+            # "008" -- zero-padded, so it can never match after str().  Say
+            # that, instead of reporting `8` as an unknown term.
+            errors.append(
+                f"{where}: role {role!r} parsed as {type(role).__name__}, "
+                f'not text. Quote it (role: "{role}") — {vocab_name} codes '
+                f"are strings and may carry leading zeros."
+            )
+            continue
+        if role not in lookup:
+            errors.append(
+                f"{where}: role {role!r} is not a {vocab_name} "
+                f"({vocab['title']}) term. Codes: {sorted(vocab['terms'])}"
+            )
+        elif lookup[role] in lead_roles:
+            n_lead += 1
+    return n_lead
+
+
+def _check_entry_identifiers(
+    entry: dict[str, Any],
+    where: str,
+    name: str,
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Check for a stray ``institution`` key, then one entry's email and ORCID forms."""
+    if "institution" in entry:
+        errors.append(
+            f"{where}: institution does not belong on a person. The two "
+            f"lists are independent -- one person may sit at several "
+            f"institutions and one institution sends several people -- so "
+            f"list them under cruise_info.institutions instead."
+        )
+
+    email = entry.get("email")
+    if email and not _EMAIL_RE.match(str(email)):
+        errors.append(f"{where}: email {email!r} is not a valid address")
+
+    orcid = entry.get("orcid")
+    if orcid is None:
+        warnings.append(
+            f"{where} ({name}): no ORCID — confirm with the person before publishing"
+        )
+    elif not _ORCID_RE.match(str(orcid).strip()):
+        errors.append(
+            f"{where}: orcid {orcid!r} is not of the form "
+            "0000-0000-0000-000X or https://orcid.org/0000-0000-0000-000X"
+        )
+
+
+def _check_institution_list(
+    institutions: Any,  # noqa: ANN401  # the raw config value, of any shape
+    registry: dict[str, dict[str, Any]],
+    institution_vocab_name: str,
+    institution_vocab: dict[str, Any],
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Check the ``cruise_info.institutions`` list against the registry and vocabulary."""
+    if institutions is None:
+        warnings.append(
+            "cruise_info.institutions is absent — no contributing institutions "
+            "will be recorded"
+        )
+        return
+    if not isinstance(institutions, list):
+        errors.append("cruise_info.institutions must be a list")
+        return
+    inst_lookup = _role_lookup(institution_vocab)
+    for i, item in enumerate(institutions, start=1):
+        resolved = resolve_institution(item, registry)
+        if resolved is None:
+            slug = item if isinstance(item, str) else item.get("slug")
+            errors.append(
+                f"cruise_info.institutions[{i}]: {slug!r} is not in any "
+                f"institution registry. Known: {sorted(registry)}. Define it "
+                f"inline with `name:` and `id:`, add it to "
+                f"~/.config/ctdcast/institutions.yaml, or point "
+                f"`institutions_file:` at your own registry."
+            )
+            continue
+        if not resolved["name"]:
+            errors.append(f"cruise_info.institutions[{i}]: name is required")
+        if resolved["role"] not in inst_lookup:
+            errors.append(
+                f"cruise_info.institutions[{i}]: role {resolved['role']!r} is "
+                f"not a {institution_vocab_name} ({institution_vocab['title']}) term. "
+                f"Codes: {sorted(institution_vocab['terms'])}"
+            )
+        for field in ("name", "id", "role"):
+            if any(c in resolved[field] for c in FORBIDDEN_IN_VALUE if c == ";"):
+                errors.append(
+                    f"cruise_info.institutions[{i}].{field} contains ';': "
+                    f"{resolved[field]!r}"
+                )
+    slugs_only = [x for x in institutions if isinstance(x, str)]
+    if len(set(slugs_only)) != len(slugs_only):
+        warnings.append("cruise_info.institutions contains repeated slugs")
+
+
+def _check_creator(
+    creator: Any,  # noqa: ANN401  # the raw config value, of any shape
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Check the ``cruise_info.creator`` mapping."""
+    if creator is None:
+        warnings.append(
+            "cruise_info.creator is absent — ACDD creator_* describes whoever "
+            "produced the file, which is a different role from PI"
+        )
+        return
+    if not isinstance(creator, dict):
+        errors.append("cruise_info.creator must be a mapping")
+        return
+    if not (creator.get("name") or "").strip():
+        errors.append("cruise_info.creator.name is required when creator is given")
+    ctype = creator.get("type")
+    if ctype is not None and ctype not in CREATOR_TYPES:
+        errors.append(
+            f"cruise_info.creator.type {ctype!r} is not an ACDD creator_type. "
+            f"Valid: {list(CREATOR_TYPES)}"
+        )
+    if creator.get("institution") is not None:
+        warnings.append(
+            "cruise_info.creator.institution is no longer written to the "
+            "file: institutions come from cruise_info.institutions (with "
+            "roles) so there is one structured source, and the creator is "
+            "identified by their ORCID. Remove the key, and list the "
+            "institution under institutions: if it is not there already."
+        )
 
 
 def _cf_institution(

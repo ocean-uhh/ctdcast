@@ -119,7 +119,7 @@ def ctdcast_versions(ds: xr.Dataset, method: str) -> str:
     return ", ".join(parts)
 
 
-def _stage3_rows(  # noqa: C901  # complexity 28; to split
+def _stage3_rows(
     ds: xr.Dataset,
 ) -> list[tuple[Correction, ConformanceTick, str, str]]:
     """Return ctdcast's own stage-3 corrections as ``(record, tick, setting, outcome)``, in order.
@@ -178,6 +178,43 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
         # The SBE 43 oxygen is derived after every step; anything not in the record keeps its place.
         order.append(ran.index(label) if label in ran else len(ran) + len(order))
 
+    _add_slope_offset_rows(ds, names, add)
+    _add_wild_edit_rows(ds, names, add)
+    _add_filter_rows(ds, names, add)
+    _add_loop_edit_rows(ds, add)
+    _add_alignment_rows(ds, names, add)
+    _add_cell_thermal_mass_rows(ds, names, add)
+    _add_sbe43_oxygen_rows(ds, names, add)
+    _add_product_rows(ds, add)
+
+    ranked = sorted(range(len(rows)), key=lambda i: (order[i], i))
+    out = []
+    for n, i in enumerate(ranked, 1):
+        rec, tick, setting, outcome = rows[i]
+        key = f"ctdcast_{n}"
+        out.append(
+            (
+                Correction(rec.label, key, rec.producer, rec.version, rec.parameters),
+                ConformanceTick(
+                    key,
+                    tick.label,
+                    tick.state,
+                    tick.reference,
+                    tick.source,
+                    tick.detail,
+                    tick.variables,
+                ),
+                setting,
+                outcome,
+            )
+        )
+    return out
+
+
+def _add_slope_offset_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add a row for each variable stage 3 scaled by a calibration slope and offset."""
     for v in names:
         a = ds[v].attrs
         if "calibration_slope" in a:
@@ -191,6 +228,12 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
                 params,
                 lambda k, v=v: no_reference_tick(k, "slope_offset", v),
             )
+
+
+def _add_wild_edit_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add one Wild Edit row naming the variables it edited and how many values it marked."""
     edited = [v for v in names if "wild_edit" in ds[v].attrs]
     if edited:
         a = ds[edited[0]].attrs
@@ -210,6 +253,11 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
             outcome=f"values marked (QARTOD 4, kept): {marked}",
         )
 
+
+def _add_filter_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add one row per filter, naming each variable it changed, in the order the filters ran."""
     # Filters: one row per filter, naming every variable it changed, in the order applied.
     by_filter: dict[str, list[str]] = {}
     for v in names:
@@ -244,6 +292,10 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
             text,
             tick_of,
         )
+
+
+def _add_loop_edit_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
+    """Add the Loop Edit row with the count of scans it marked."""
     if "loop_edit_flag" in ds:
         a = ds["loop_edit_flag"].attrs
         n_marked = int(np.asarray(ds["loop_edit_flag"].values).sum())
@@ -260,6 +312,12 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
                 else ""
             ),
         )
+
+
+def _add_alignment_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add a row for each aligned variable, ticked against the SBE advance where there is one."""
     for v in names:
         a = ds[v].attrs
         if "alignment_offset_seconds" in a:
@@ -282,6 +340,12 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
                 params,
                 tick_of,
             )
+
+
+def _add_cell_thermal_mass_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add a row for each cell thermal mass correction, ticked against the SBE reference."""
     for v in names:
         a = ds[v].attrs
         if "cell_thermal_mass_alpha" in a:
@@ -296,6 +360,12 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
                     k, "celltm", al, ta, v
                 ),
             )
+
+
+def _add_sbe43_oxygen_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
+    """Add a row for each SBE 43 oxygen derived in stage 3."""
     for v in names:
         a = ds[v].attrs
         if a.get("oxygen_tau_correction"):
@@ -308,6 +378,10 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
                 f"from {a.get('derived_from', '?')}",
                 lambda k, v=v: no_reference_tick(k, "SBE 43 oxygen", v),
             )
+
+
+def _add_product_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
+    """Add a row per product: its Bin Average, or what the product is when it has none."""
 
     # A product's Bin Average that kept part of a flagged scan: where ctdcast parts ways with
     # seabirdscientific, which would drop the whole scan.  Products come after stage 3.
@@ -356,28 +430,6 @@ def _stage3_rows(  # noqa: C901  # complexity 28; to split
             tick_of,
             outcome=text,
         )
-    ranked = sorted(range(len(rows)), key=lambda i: (order[i], i))
-    out = []
-    for n, i in enumerate(ranked, 1):
-        rec, tick, setting, outcome = rows[i]
-        key = f"ctdcast_{n}"
-        out.append(
-            (
-                Correction(rec.label, key, rec.producer, rec.version, rec.parameters),
-                ConformanceTick(
-                    key,
-                    tick.label,
-                    tick.state,
-                    tick.reference,
-                    tick.source,
-                    tick.detail,
-                    tick.variables,
-                ),
-                setting,
-                outcome,
-            )
-        )
-    return out
 
 
 def ctdcast_correction_rows(ds: xr.Dataset) -> list[tuple[Correction, ConformanceTick]]:

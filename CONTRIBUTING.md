@@ -148,8 +148,9 @@ cd docs && make clean html
 - **Record provenance.** If a processing step applies a threshold, a coefficient,
   or a calibration, that value belongs in the output file's attributes. The
   standard is that the treatment can be reconstructed from the output alone.
-- **Functions stay at complexity 10 or below** (ruff `C901`). The 47 functions above it
-  on 2026-12-21 carry `# noqa: C901  # complexity N; to split`; that count only goes down.
+- **Functions stay at complexity 10 or below** (ruff `C901`). The 41 functions above it
+  on 2026-12-22 carry `# noqa: C901  # complexity N; to split`; that count only goes down.
+  Eleven are above 15; that number reaches zero by 0.8.0.
 - One logical change per pull request. A rename PR that also fixes a bug is a PR
   nobody can review.
 

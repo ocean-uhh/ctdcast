@@ -86,7 +86,7 @@ _OXYGEN_PER_MASS_UNITS: frozenset[str] = frozenset(
 )
 
 
-def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  # noqa: C901  # complexity 29; to split
+def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:
     """Rename variables to ctdcast canonical names — dropping nothing.
 
     Applied between the reader (seasenselib or future hex reader) and the
@@ -134,7 +134,17 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
         Normalised Dataset ready for :func:`ctdcast.writers.netcdf.write`.
     """
     ds = ds.copy()
+    ds = _rename_cnv_aliases(ds)
+    ds = _to_canonical_oxygen(ds)
+    ds = _to_canonical_conductivity(ds)
+    ds = _record_missing_attrs(ds)
+    ds = _rename_single_sensors(ds)
+    ds = _add_provenance(ds, cruise_info)
+    return _add_original_name(ds)
 
+
+def _rename_cnv_aliases(ds: xr.Dataset) -> xr.Dataset:
+    """Rename variables to their canonical names through ``CNV_ALIASES``; the first claim on a name wins."""
     # Step 1: rename via CNV_ALIASES (lowercase key lookup).  The reader
     # (seasenselib) records the raw column name per variable, consolidated to
     # ``original_name`` at the end of this function, so the source→canonical
@@ -157,14 +167,18 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
                 f"two columns map to {target!r}: {_winner!r} won, {var!r} kept under its own "
                 f"name (original_name records the source). Anything derived from {target!r} "
                 "uses the winner.",
-                stacklevel=3,
+                stacklevel=4,
             )
             continue
         rename_map[var] = target
         _claimed_by[target] = var
     if rename_map:
         ds = ds.rename(rename_map)
+    return ds
 
+
+def _to_canonical_oxygen(ds: xr.Dataset) -> xr.Dataset:
+    """Name each oxygen channel by what it holds: per mass, per volume (converted), voltage or saturation."""
     # Step 1b: handle seasenselib's oxygen_N vars, which may be % saturation, µmol/L, or
     # µmol/kg depending on the CNV column the sensor was on.  µmol/kg → ctd_oxygen_N (the basic
     # measured value); µmol/L → convert to µmol/kg using SBE density (now sbe_density, kept, not
@@ -212,7 +226,7 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
                 warnings.warn(
                     f"Oxygen variable {_v!r} is in µmol/L but no SBE density is available to "
                     "convert it; kept under its source name.",
-                    stacklevel=3,
+                    stacklevel=4,
                 )
         elif _units in _OXYGEN_VOLTAGE_UNITS:
             # A raw SBE 43 oxygen sensor voltage (sbeoxNV [V]) that seasenselib handed back
@@ -225,7 +239,11 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
         else:
             # Anything else (% saturation) is the SBE-derived oxygen saturation.
             ds = ds.rename({_v: f"sbe_oxygen_saturation_{_suffix}"})
+    return ds
 
+
+def _to_canonical_conductivity(ds: xr.Dataset) -> xr.Dataset:
+    """Convert conductivity from S/m to mS/cm, the CCHDO convention, where a reader gave S/m."""
     # Step 1c: convert conductivity from S/m to mS/cm — the CCHDO/oceanographic
     # convention and what gsw.SP_from_C expects.  1 S/m = 10 mS/cm.  Guarded on
     # the source units so a file already in mS/cm is not double-converted.  The
@@ -251,7 +269,11 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
             _attrs["comment"] = "converted from S m-1 to mS cm-1 (factor 10)"
             converted.attrs = _attrs
             ds = ds.assign({_c: converted})
+    return ds
 
+
+def _record_missing_attrs(ds: xr.Dataset) -> xr.Dataset:
+    """Record ``None`` variable attributes as ``"UNK"`` and warn about kept channels with no registry entry or units."""
     # The reader stamps None for a per-variable attribute it could not fill (e.g.
     # cnv_original_unit on a column with no unit).  netCDF cannot serialize None; record it as
     # "UNK" — never a silent drop or default — so the file keeps that the source had no value.
@@ -274,7 +296,7 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
         warnings.warn(
             f"stage 1 kept {len(_unknown)} channel(s) with no VARIABLES entry "
             f"({', '.join(_unknown)}); add a VARIABLES entry to give them units and a long_name.",
-            stacklevel=3,
+            stacklevel=4,
         )
         _no_units = [
             v for v in _unknown if not str(ds[v].attrs.get("units", "")).strip()
@@ -283,9 +305,13 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
             warnings.warn(
                 f"stage 1 kept {len(_no_units)} variable(s) with no units "
                 f"({', '.join(_no_units)}); units are not optional.",
-                stacklevel=3,
+                stacklevel=4,
             )
+    return ds
 
+
+def _rename_single_sensors(ds: xr.Dataset) -> xr.Dataset:
+    """Strip ``_1`` from a measured variable when there is no ``_2`` sibling."""
     # Step 3: single-sensor naming — strip _1 when no _2 sibling exists.
     # Only applies to scientific end-product variables (T/S/O); conductivity
     # is an intermediate quantity and keeps its _1 suffix regardless.
@@ -302,7 +328,11 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
     for v1, v2, plain in _SUFFIXED_PAIRS:
         if v1 in ds.data_vars and v2 not in ds.data_vars:
             ds = ds.rename({v1: plain})
+    return ds
 
+
+def _add_provenance(ds: xr.Dataset, cruise_info: dict | None) -> xr.Dataset:
+    """Append the history, stamp the cruise identity and the SBE upstream-provenance ledger."""
     # Step 4: append history.  The SBE upstream steps predate the reader's own line, so
     # they are prepended (in reverse file order, so the earliest module ends up first) to
     # keep the record oldest-first; ctdcast's stage-1 line is then appended at the end.
@@ -340,10 +370,14 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
     if header:
         ds.attrs.update(build_correction_ledger(header))
         for advisory in provenance_advisories(header):
-            warnings.warn(advisory, stacklevel=2)
+            warnings.warn(advisory, stacklevel=3)
         for advisory in conformance_advisories(header):
-            warnings.warn(advisory, stacklevel=2)
+            warnings.warn(advisory, stacklevel=3)
+    return ds
 
+
+def _add_original_name(ds: xr.Dataset) -> xr.Dataset:
+    """Move the reader's ``cnv_original_name`` onto the family-shared ``original_name``."""
     # Consolidate the source-name provenance onto the family-shared ``original_name``.
     # seasenselib records it on the channels it maps and ``cnv_original_name`` on all of
     # them; backfill ``original_name`` for the kept channels seasenselib did not map and drop
@@ -355,7 +389,6 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:  
         if "cnv_original_name" in _attrs:
             _attrs.setdefault("original_name", _attrs["cnv_original_name"])
             del _attrs["cnv_original_name"]
-
     return ds
 
 
