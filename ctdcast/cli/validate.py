@@ -131,7 +131,7 @@ def run(args: argparse.Namespace) -> int:
     _check_write_folders(_paths, out_dir, errors, warnings)
     _check_profiles(data, _paths, gen_cfg, errors, warnings)
     _check_cruise_info(cfg.get("cruise_info") or {}, errors, warnings)
-    sections_cfg = _load_groupings(data, gen_cfg, errors, warnings)
+    sections_cfg = _read_groupings(data, gen_cfg, errors, warnings)
     _check_gebco(data, warnings)
     if out_dir is not None:
         _check_out_dir(out_dir, errors)
@@ -141,10 +141,10 @@ def run(args: argparse.Namespace) -> int:
         _check_section_casts_exist(nc_dir, expanded_sections, errors)
     _check_preferred_sensors(cfg, nc_dir, errors, warnings)
 
-    return _report(errors, warnings)
+    return _print_report(errors, warnings)
 
 
-def _report(errors: list[str], warnings: list[str]) -> int:
+def _print_report(errors: list[str], warnings: list[str]) -> int:
     """Print the warnings and errors and return the exit code."""
     for w in warnings:
         print(f"  WARNING: {w}")
@@ -320,7 +320,7 @@ def _check_cruise_info(
             )
 
 
-def _load_groupings(
+def _read_groupings(
     data: dict, gen_cfg: dict, errors: list[str], warnings: list[str]
 ) -> dict:
     """Check and read the groupings file."""

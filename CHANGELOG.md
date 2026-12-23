@@ -9,11 +9,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `ctdcast report` no longer says "LADCP available, use --force" for a cast page that already shows velocity; the check read an anchor removed in 0.5.0 (#PR).
+- `ctdcast report` says "LADCP available, use --force" only when a page lacks a velocity figure or is older than its LADCP files, and rebuilds section and time-series pages when their LADCP files change (#79).
 
 ### Changed
 
-- Split the six most complex functions (`check_contributors`, `validate`, `report`, stage-1 normalise, the stage-3 record rows, init's group detection) into helpers; output unchanged (#PR).
+- Split the six most complex functions (`check_contributors`, `validate`, `report`, stage-1 normalise, the stage-3 record rows, init's group detection) into helpers; output unchanged (#79).
 
 ## [0.5.0] — 2026-12-21
 

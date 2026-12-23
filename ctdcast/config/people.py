@@ -805,7 +805,7 @@ def _check_entry_roles(
     vocab_name: str,
     vocab: dict[str, Any],
     lookup: dict[str, str],
-    lead: set[str],
+    lead_roles: set[str],
     errors: list[str],
 ) -> int:
     """Check one entry's roles against the vocabulary and return how many are lead roles."""
@@ -832,7 +832,7 @@ def _check_entry_roles(
                 f"{where}: role {role!r} is not a {vocab_name} "
                 f"({vocab['title']}) term. Codes: {sorted(vocab['terms'])}"
             )
-        elif lookup[role] in lead:
+        elif lookup[role] in lead_roles:
             n_lead += 1
     return n_lead
 
@@ -872,8 +872,8 @@ def _check_entry_identifiers(
 def _check_institution_list(
     institutions: Any,  # noqa: ANN401  # the raw config value, of any shape
     registry: dict[str, dict[str, Any]],
-    inst_vocab_name: str,
-    inst_vocab: dict[str, Any],
+    institution_vocab_name: str,
+    institution_vocab: dict[str, Any],
     errors: list[str],
     warnings: list[str],
 ) -> None:
@@ -887,7 +887,7 @@ def _check_institution_list(
     if not isinstance(institutions, list):
         errors.append("cruise_info.institutions must be a list")
         return
-    inst_lookup = _role_lookup(inst_vocab)
+    inst_lookup = _role_lookup(institution_vocab)
     for i, item in enumerate(institutions, start=1):
         resolved = resolve_institution(item, registry)
         if resolved is None:
@@ -905,8 +905,8 @@ def _check_institution_list(
         if resolved["role"] not in inst_lookup:
             errors.append(
                 f"cruise_info.institutions[{i}]: role {resolved['role']!r} is "
-                f"not a {inst_vocab_name} ({inst_vocab['title']}) term. "
-                f"Codes: {sorted(inst_vocab['terms'])}"
+                f"not a {institution_vocab_name} ({institution_vocab['title']}) term. "
+                f"Codes: {sorted(institution_vocab['terms'])}"
             )
         for field in ("name", "id", "role"):
             if any(c in resolved[field] for c in FORBIDDEN_IN_VALUE if c == ";"):

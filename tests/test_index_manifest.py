@@ -85,16 +85,40 @@ def test_empty_ts_omits_the_section() -> None:
     assert "ts_diagram" not in {s.id for s in report.sections}
 
 
-def test_has_velocity_section_reads_the_section_id(tmp_path):
-    """A built page with the velocity section is recognised by its heading id, not the old anchor."""
-    from ctdcast.reports.index import _has_velocity_section
+def test_velocity_plot_is_told_from_a_stub_and_from_the_old_anchor(tmp_path):
+    """A velocity figure counts; a stub in the velocity section or the old anchor does not."""
+    from ctdcast.reports.index import _has_velocity_plot
 
-    with_velocity = tmp_path / "with.html"
-    with_velocity.write_text('<h2 id="velocity">6 Velocity (bottom track)</h2>')
-    old_anchor_only = tmp_path / "old.html"
-    old_anchor_only.write_text('<span id="s-ladcp"></span><h2 id="hydrography">1</h2>')
-    assert _has_velocity_section(with_velocity)
-    assert not _has_velocity_section(old_anchor_only)
+    pages = {
+        "plot": '<h2 id="velocity">6 Velocity</h2><figure><img src="data:image/png;base64,AA"></figure>',
+        "stub": '<h2 id="velocity">6 Velocity</h2><figure><p class="warn">no figure</p></figure>'
+        '<h2 id="diagnostics">7</h2><img src="data:image/png;base64,AA">',
+        "old": '<span id="s-ladcp"></span><h2 id="hydrography">1</h2>',
+    }
+    found = {}
+    for key, html in pages.items():
+        page_path = tmp_path / f"{key}.html"
+        page_path.write_text(html)
+        found[key] = _has_velocity_plot(page_path)
+    assert found == {"plot": True, "stub": False, "old": False}
+
+
+def test_ladcp_newer_than_a_page_is_reported(tmp_path):
+    """A page with a velocity figure still lacks LADCP when an LADCP file is newer than it."""
+    import os
+
+    from ctdcast.reports.index import _is_missing_ladcp
+
+    page_path = tmp_path / "section.html"
+    page_path.write_text('<h2 id="velocity">6</h2><img src="data:image/png;base64,AA">')
+    ladcp_path = tmp_path / "cast_004.mat"
+    ladcp_path.write_bytes(b"")
+    os.utime(page_path, (1000, 1000))
+    os.utime(ladcp_path, (900, 900))
+    assert not _is_missing_ladcp(page_path, (ladcp_path,))
+    os.utime(ladcp_path, (1100, 1100))
+    assert _is_missing_ladcp(page_path, (ladcp_path,))
+    assert not _is_missing_ladcp(page_path, ())
 
 
 def test_a_page_that_fails_to_import_does_not_stop_the_others(
@@ -127,7 +151,7 @@ def test_a_page_that_fails_to_import_does_not_stop_the_others(
         generated_at="now",
         cfg=DEFAULT_REPORT_CONFIG,
     )
-    failed = index._build_inventory_pages(build, "X", None, tmp_path / "missing.nc")
+    failed = index._write_inventory_pages(build, "X", None, tmp_path / "missing.nc")
     assert failed == 1
     assert built == ["sbe_sensors.html"]
     assert "processing.html: FAILED" in capsys.readouterr().out

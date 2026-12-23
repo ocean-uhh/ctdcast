@@ -1325,7 +1325,9 @@ def _detect_groups(
     for g in gap_groups:
         if len(g) < 2:
             continue
-        kept, claimed = _heading_runs(g, lats, lons, max_turn_deg, min_run_casts)
+        kept, claimed = _heading_runs(
+            g, lats, lons, max_turn_deg=max_turn_deg, min_run_casts=min_run_casts
+        )
         # Convert to global indices, apply max_section_casts safety cap.
         # Heading-detected runs are sections.
         for local_run in kept:
@@ -1335,44 +1337,50 @@ def _detect_groups(
                     global_run[chunk_start : chunk_start + max_section_casts]
                 )
         timeseries_groups.extend(
-            _repeat_station_clusters(g, claimed, lats, lons, dx_diameter_km)
+            _repeat_station_clusters(
+                g, claimed, lats, lons, dx_diameter_km=dx_diameter_km
+            )
         )
 
-    sections = _section_entries(section_groups, cast_nums, inter_km)
-    timeseries = _timeseries_entries(
+    sections = _build_section_entries(section_groups, cast_nums, inter_km)
+    timeseries = _build_timeseries_entries(
         timeseries_groups, cast_nums, lats, lons, color_start=len(sections)
     )
     return sections, timeseries
 
 
 def _heading_runs(
-    g: list[int],
-    lats: Any,  # noqa: ANN401  # numpy float array; np imported lazily
-    lons: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    group: list[int],
+    latitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    longitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    *,
     max_turn_deg: float,
     min_run_casts: int,
 ) -> tuple[list[list[int]], set[int]]:
     """Find the stable-heading runs in one coarse group, each extended back by an approach cast."""
-    n_g = len(g)
+    n_g = len(group)
 
-    def bearing(i: int, j: int) -> float:
+    def bearing(ii: int, jj: int) -> float:
         return _bearing_deg(
-            float(lats[g[i]]), float(lons[g[i]]), float(lats[g[j]]), float(lons[g[j]])
+            float(latitudes[group[ii]]),
+            float(longitudes[group[ii]]),
+            float(latitudes[group[jj]]),
+            float(longitudes[group[jj]]),
         )
 
-    # local_bearings[i] = bearing FROM g[i-1] TO g[i] (None for i=0).
+    # local_bearings[i] = bearing FROM group[i-1] TO group[i] (None for i=0).
     local_bearings: list[float | None] = [None] + [
         bearing(i - 1, i) for i in range(1, n_g)
     ]
 
-    # Find all maximal stable runs (local index lists within g).
+    # Find all maximal stable runs (local index lists within group).
     all_local_runs: list[list[int]] = []
     run_start = 0
     for i in range(1, n_g + 1):
         end_run = i == n_g
         if not end_run:
-            b_arrive = local_bearings[i - 1]  # how we arrived at g[i-1]
-            b_depart = local_bearings[i]  # how we leave g[i-1] toward g[i]
+            b_arrive = local_bearings[i - 1]  # how we arrived at group[i-1]
+            b_depart = local_bearings[i]  # how we leave group[i-1] toward group[i]
             if b_arrive is not None and b_depart is not None:
                 end_run = _angle_diff(b_arrive, b_depart) > max_turn_deg
         if end_run:
@@ -1398,10 +1406,11 @@ def _heading_runs(
 
 
 def _repeat_station_clusters(
-    g: list[int],
+    group: list[int],
     claimed: set[int],
-    lats: Any,  # noqa: ANN401  # numpy float array; np imported lazily
-    lons: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    latitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    longitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    *,
     dx_diameter_km: float,
 ) -> list[list[int]]:
     """Group a coarse group's unclaimed casts into tight repeat-station clusters.
@@ -1412,24 +1421,24 @@ def _repeat_station_clusters(
 
     Parameters
     ----------
-    g : list of int
+    group : list of int
         Indices of the group's casts, in cast order.
     claimed : set of int
-        Local indices into *g* already in a heading run.
-    lats, lons : numpy.ndarray
-        Cast latitudes and longitudes (degrees), indexed by the values in *g*.
+        Local indices into *group* already in a heading run.
+    latitudes, longitudes : numpy.ndarray
+        Cast latitudes and longitudes (degrees), indexed by the values in *group*.
     dx_diameter_km : float
         Maximum inter-cast distance (km) within a cluster.
 
     Returns
     -------
     list of list of int
-        Each cluster as global cast indices (the values of *g*).
+        Each cluster as global cast indices (the values of *group*).
     """
     import gsw
     import numpy as np
 
-    unclaimed = [li for li in range(len(g)) if li not in claimed]
+    unclaimed = [li for li in range(len(group)) if li not in claimed]
     clusters: list[list[int]] = []
     if len(unclaimed) < 2:
         return clusters
@@ -1445,8 +1454,8 @@ def _repeat_station_clusters(
                     float(
                         np.asarray(
                             gsw.distance(
-                                [lons[g[a_li]], lons[g[b_li]]],
-                                [lats[g[a_li]], lats[g[b_li]]],
+                                [longitudes[group[a_li]], longitudes[group[b_li]]],
+                                [latitudes[group[a_li]], latitudes[group[b_li]]],
                             )
                         )[0]
                     )
@@ -1457,26 +1466,26 @@ def _repeat_station_clusters(
             sub = unclaimed[sub_start:si]
             if len(sub) >= 2:
                 # Diameter-clustered groups are timeseries.
-                clusters.append([g[li] for li in sub])
+                clusters.append([group[li] for li in sub])
             sub_start = si
     return clusters
 
 
-def _section_entries(
+def _build_section_entries(
     section_groups: list[list[int]],
-    cast_nums: Any,  # noqa: ANN401  # numpy int array; np imported lazily
+    cast_numbers: Any,  # noqa: ANN401  # numpy int array; np imported lazily
     inter_km: Any,  # noqa: ANN401  # numpy float array; np imported lazily
 ) -> list[dict[str, Any]]:
     """Return the ``sections:`` entries for the detected heading runs."""
     import numpy as np
 
     sections: list[dict[str, Any]] = []
-    for g in section_groups:
-        g_casts = cast_nums[g]
-        n_g = len(g)
+    for group in section_groups:
+        g_casts = cast_numbers[group]
+        n_g = len(group)
         first_cast = int(g_casts[0])
         last_cast = int(g_casts[-1])
-        path_km = float(np.sum(inter_km[g[1:]])) if n_g > 1 else 0.0
+        path_km = float(np.sum(inter_km[group[1:]])) if n_g > 1 else 0.0
         idx = len(sections) + 1
         sections.append(
             {
@@ -1496,22 +1505,23 @@ def _section_entries(
     return sections
 
 
-def _timeseries_entries(
+def _build_timeseries_entries(
     timeseries_groups: list[list[int]],
-    cast_nums: Any,  # noqa: ANN401  # numpy int array; np imported lazily
-    lats: Any,  # noqa: ANN401  # numpy float array; np imported lazily
-    lons: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    cast_numbers: Any,  # noqa: ANN401  # numpy int array; np imported lazily
+    latitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    longitudes: Any,  # noqa: ANN401  # numpy float array; np imported lazily
+    *,
     color_start: int,
 ) -> list[dict[str, Any]]:
     """Return the ``timeseries:`` entries for the detected repeat-station clusters."""
     import numpy as np
 
     timeseries: list[dict[str, Any]] = []
-    for g in timeseries_groups:
-        g_casts = cast_nums[g]
-        n_g = len(g)
-        lat_c = float(np.nanmean(lats[g]))
-        lon_c = float(np.nanmean(lons[g]))
+    for group in timeseries_groups:
+        g_casts = cast_numbers[group]
+        n_g = len(group)
+        lat_c = float(np.nanmean(latitudes[group]))
+        lon_c = float(np.nanmean(longitudes[group]))
         ns = "N" if lat_c >= 0 else "S"
         ew = "E" if lon_c >= 0 else "W"
         first_cast_ts = int(g_casts[0])

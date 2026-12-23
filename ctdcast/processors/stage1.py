@@ -135,12 +135,12 @@ def _normalise(ds: xr.Dataset, cruise_info: dict | None = None) -> xr.Dataset:
     """
     ds = ds.copy()
     ds = _rename_cnv_aliases(ds)
-    ds = _normalise_oxygen(ds)
-    ds = _conductivity_to_mS_cm(ds)
+    ds = _to_canonical_oxygen(ds)
+    ds = _to_canonical_conductivity(ds)
     ds = _record_missing_attrs(ds)
-    ds = _single_sensor_names(ds)
-    ds = _stamp_provenance(ds, cruise_info)
-    return _consolidate_original_name(ds)
+    ds = _rename_single_sensors(ds)
+    ds = _add_provenance(ds, cruise_info)
+    return _add_original_name(ds)
 
 
 def _rename_cnv_aliases(ds: xr.Dataset) -> xr.Dataset:
@@ -177,7 +177,7 @@ def _rename_cnv_aliases(ds: xr.Dataset) -> xr.Dataset:
     return ds
 
 
-def _normalise_oxygen(ds: xr.Dataset) -> xr.Dataset:
+def _to_canonical_oxygen(ds: xr.Dataset) -> xr.Dataset:
     """Name each oxygen channel by what it holds: per mass, per volume (converted), voltage or saturation."""
     # Step 1b: handle seasenselib's oxygen_N vars, which may be % saturation, µmol/L, or
     # µmol/kg depending on the CNV column the sensor was on.  µmol/kg → ctd_oxygen_N (the basic
@@ -242,7 +242,7 @@ def _normalise_oxygen(ds: xr.Dataset) -> xr.Dataset:
     return ds
 
 
-def _conductivity_to_mS_cm(ds: xr.Dataset) -> xr.Dataset:
+def _to_canonical_conductivity(ds: xr.Dataset) -> xr.Dataset:
     """Convert conductivity from S/m to mS/cm, the CCHDO convention, where a reader gave S/m."""
     # Step 1c: convert conductivity from S/m to mS/cm — the CCHDO/oceanographic
     # convention and what gsw.SP_from_C expects.  1 S/m = 10 mS/cm.  Guarded on
@@ -310,7 +310,7 @@ def _record_missing_attrs(ds: xr.Dataset) -> xr.Dataset:
     return ds
 
 
-def _single_sensor_names(ds: xr.Dataset) -> xr.Dataset:
+def _rename_single_sensors(ds: xr.Dataset) -> xr.Dataset:
     """Strip ``_1`` from a measured variable when there is no ``_2`` sibling."""
     # Step 3: single-sensor naming — strip _1 when no _2 sibling exists.
     # Only applies to scientific end-product variables (T/S/O); conductivity
@@ -331,7 +331,7 @@ def _single_sensor_names(ds: xr.Dataset) -> xr.Dataset:
     return ds
 
 
-def _stamp_provenance(ds: xr.Dataset, cruise_info: dict | None) -> xr.Dataset:
+def _add_provenance(ds: xr.Dataset, cruise_info: dict | None) -> xr.Dataset:
     """Append the history, stamp the cruise identity and the SBE upstream-provenance ledger."""
     # Step 4: append history.  The SBE upstream steps predate the reader's own line, so
     # they are prepended (in reverse file order, so the earliest module ends up first) to
@@ -376,7 +376,7 @@ def _stamp_provenance(ds: xr.Dataset, cruise_info: dict | None) -> xr.Dataset:
     return ds
 
 
-def _consolidate_original_name(ds: xr.Dataset) -> xr.Dataset:
+def _add_original_name(ds: xr.Dataset) -> xr.Dataset:
     """Move the reader's ``cnv_original_name`` onto the family-shared ``original_name``."""
     # Consolidate the source-name provenance onto the family-shared ``original_name``.
     # seasenselib records it on the channels it maps and ``cnv_original_name`` on all of

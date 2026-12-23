@@ -178,14 +178,14 @@ def _stage3_rows(
         # The SBE 43 oxygen is derived after every step; anything not in the record keeps its place.
         order.append(ran.index(label) if label in ran else len(ran) + len(order))
 
-    _slope_offset_rows(ds, names, add)
-    _wild_edit_rows(ds, names, add)
-    _filter_rows(ds, names, add)
-    _loop_edit_rows(ds, add)
-    _alignment_rows(ds, names, add)
-    _cell_thermal_mass_rows(ds, names, add)
-    _sbe43_oxygen_rows(ds, names, add)
-    _product_rows(ds, add)
+    _add_slope_offset_rows(ds, names, add)
+    _add_wild_edit_rows(ds, names, add)
+    _add_filter_rows(ds, names, add)
+    _add_loop_edit_rows(ds, add)
+    _add_alignment_rows(ds, names, add)
+    _add_cell_thermal_mass_rows(ds, names, add)
+    _add_sbe43_oxygen_rows(ds, names, add)
+    _add_product_rows(ds, add)
 
     ranked = sorted(range(len(rows)), key=lambda i: (order[i], i))
     out = []
@@ -211,7 +211,7 @@ def _stage3_rows(
     return out
 
 
-def _slope_offset_rows(
+def _add_slope_offset_rows(
     ds: xr.Dataset, names: list[str], add: Callable[..., None]
 ) -> None:
     """Add a row for each variable stage 3 scaled by a calibration slope and offset."""
@@ -230,7 +230,9 @@ def _slope_offset_rows(
             )
 
 
-def _wild_edit_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) -> None:
+def _add_wild_edit_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
     """Add one Wild Edit row naming the variables it edited and how many values it marked."""
     edited = [v for v in names if "wild_edit" in ds[v].attrs]
     if edited:
@@ -252,7 +254,9 @@ def _wild_edit_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) 
         )
 
 
-def _filter_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) -> None:
+def _add_filter_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
     """Add one row per filter, naming each variable it changed, in the order the filters ran."""
     # Filters: one row per filter, naming every variable it changed, in the order applied.
     by_filter: dict[str, list[str]] = {}
@@ -290,7 +294,7 @@ def _filter_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) -> 
         )
 
 
-def _loop_edit_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
+def _add_loop_edit_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
     """Add the Loop Edit row with the count of scans it marked."""
     if "loop_edit_flag" in ds:
         a = ds["loop_edit_flag"].attrs
@@ -310,7 +314,9 @@ def _loop_edit_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
         )
 
 
-def _alignment_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) -> None:
+def _add_alignment_rows(
+    ds: xr.Dataset, names: list[str], add: Callable[..., None]
+) -> None:
     """Add a row for each aligned variable, ticked against the SBE advance where there is one."""
     for v in names:
         a = ds[v].attrs
@@ -336,7 +342,7 @@ def _alignment_rows(ds: xr.Dataset, names: list[str], add: Callable[..., None]) 
             )
 
 
-def _cell_thermal_mass_rows(
+def _add_cell_thermal_mass_rows(
     ds: xr.Dataset, names: list[str], add: Callable[..., None]
 ) -> None:
     """Add a row for each cell thermal mass correction, ticked against the SBE reference."""
@@ -356,7 +362,7 @@ def _cell_thermal_mass_rows(
             )
 
 
-def _sbe43_oxygen_rows(
+def _add_sbe43_oxygen_rows(
     ds: xr.Dataset, names: list[str], add: Callable[..., None]
 ) -> None:
     """Add a row for each SBE 43 oxygen derived in stage 3."""
@@ -374,7 +380,7 @@ def _sbe43_oxygen_rows(
             )
 
 
-def _product_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
+def _add_product_rows(ds: xr.Dataset, add: Callable[..., None]) -> None:
     """Add a row per product: its Bin Average, or what the product is when it has none."""
 
     # A product's Bin Average that kept part of a flagged scan: where ctdcast parts ways with

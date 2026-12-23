@@ -224,7 +224,7 @@ def report(
 
     cruise_info = _merged_cruise_info(cruise_info, _sections_cfg.cruise_info)
 
-    loaded = _load_report_meta(nc_dir, profiles_path)
+    loaded = _read_report_meta(nc_dir, profiles_path)
     if loaded is None:
         return None
     all_meta, have_per_cast, station_pages_note = loaded
@@ -252,7 +252,7 @@ def report(
     _failed = 0
 
     if gen["stations"] and have_per_cast:
-        n_failed = _build_station_pages(
+        n_failed = _write_station_pages(
             build,
             all_meta,
             cast_filter,
@@ -270,7 +270,7 @@ def report(
     timeseries_cfg: dict[str, Any] = _sections_cfg.timeseries
 
     if gen["sections"]:
-        _failed += _build_group_pages(
+        _failed += _write_group_pages(
             build,
             sections_cfg,
             generate_section_page,
@@ -280,7 +280,7 @@ def report(
         )
 
     if gen["timeseries"] and timeseries_cfg:
-        _failed += _build_group_pages(
+        _failed += _write_group_pages(
             build,
             timeseries_cfg,
             generate_timeseries_page,
@@ -291,8 +291,8 @@ def report(
         )
 
     if gen["index"]:
-        _failed += _build_inventory_pages(build, cruise, ladcp_profiles_path, fits_path)
-        _build_index_pages(
+        _failed += _write_inventory_pages(build, cruise, ladcp_profiles_path, fits_path)
+        _write_index_pages(
             build,
             all_meta,
             sections_cfg,
@@ -306,7 +306,7 @@ def report(
         )
 
     if gen["map"]:
-        _failed += _build_map_page(build, all_meta, sections_cfg, cruise, ship_track_nc)
+        _failed += _write_map_page(build, all_meta, sections_cfg, cruise, ship_track_nc)
 
     print(f"\nReport written to {out_dir}/index.html")
     return _failed
@@ -360,7 +360,7 @@ def _merged_cruise_info(
     return cruise_info
 
 
-def _load_report_meta(
+def _read_report_meta(
     nc_dir: Path, profiles_path: Path | None
 ) -> tuple[list[dict[str, Any]], bool, str | None] | None:
     """Read the cast metadata from the per-cast files, or from the compiled profiles."""
@@ -462,16 +462,42 @@ def _cruise_cast_notes(sections: SectionsConfig) -> dict[int, list[str]]:
     return all_cast_notes
 
 
-def _has_velocity_section(page: Path) -> bool:
-    """Return whether a built page already carries the velocity (LADCP) section."""
-    return b'id="velocity"' in page.read_bytes()
+def _has_velocity_plot(page: Path) -> bool:
+    """Return whether a built page shows a velocity figure, not only a stub, in its velocity section."""
+    _, heading, body = page.read_bytes().partition(b'<h2 id="velocity">')
+    velocity_body = body.split(b"<h2", 1)[0]
+    return bool(heading) and b'<img src="data:image/png;base64,' in velocity_body
+
+
+def _is_missing_ladcp(page: Path, ladcp_paths: tuple[Path, ...]) -> bool:
+    """Return whether a page has LADCP to show that it lacks: no velocity figure, or older than a file."""
+    if not ladcp_paths or not page.exists():
+        return False
+    if not _has_velocity_plot(page):
+        return True
+    page_mtime = page.stat().st_mtime
+    return any(path.stat().st_mtime > page_mtime for path in ladcp_paths)
+
+
+def _group_ladcp_paths(
+    build: _PageBuild, group_cfg: dict[str, Any]
+) -> tuple[Path, ...]:
+    """Return the LADCP files found for a section's or time series' casts."""
+    if build.ladcp_dir is None:
+        return ()
+    found = (
+        find_ladcp_file(build.ladcp_dir, cast_number, ladcp_pattern=build.ladcp_pattern)
+        for cast_number in expand_cast_numbers(group_cfg.get("cast_numbers", []))
+    )
+    return tuple(path for path in found if path is not None)
 
 
 def _page_status(
     skip_reason: str | None,
     out_page: Path | None,
+    *,
     force: bool,
-    was_new: bool,
+    is_new: bool,
     new_detail: str,
     updated_detail: str,
 ) -> tuple[str, bool]:
@@ -482,12 +508,12 @@ def _page_status(
         return "FAILED", True
     if force:
         return "regenerated (forced)", False
-    if was_new:
+    if is_new:
         return f"regenerated (new) [{new_detail}]", False
     return f"regenerated (source updated) [{updated_detail}]", False
 
 
-def _build_station_pages(
+def _write_station_pages(
     build: _PageBuild,
     all_meta: list[dict[str, Any]],
     cast_filter: int | list[int] | None,
@@ -542,12 +568,7 @@ def _build_station_pages(
             skip_existing=build.skip_existing,
         )
         _ladcp_note = ""
-        if (
-            _skip_reason
-            and _mat is not None
-            and _expected.exists()
-            and not _has_velocity_section(_expected)
-        ):
+        if _skip_reason and _mat is not None and _is_missing_ladcp(_expected, (_mat,)):
             _ladcp_note = " — LADCP available, use --force"
 
         out_page = generate_station_page(
@@ -573,10 +594,10 @@ def _build_station_pages(
         _status, _page_failed = _page_status(
             _skip_reason + _ladcp_note if _skip_reason else None,
             out_page,
-            build.force,
-            _was_new,
-            f"nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
-            f"html: {_html_mtime_str}, nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
+            force=build.force,
+            is_new=_was_new,
+            new_detail=f"nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
+            updated_detail=f"html: {_html_mtime_str}, nc: {_fmt_mtime(meta['path'])}{_ladcp_part}",
         )
         failed += _page_failed
         print(f"  cast {meta['cast_num_str']}: {_status}")
@@ -584,7 +605,7 @@ def _build_station_pages(
     return failed
 
 
-def _build_group_pages(
+def _write_group_pages(
     build: _PageBuild,
     groups: dict[str, Any],
     page_fn: Any,  # noqa: ANN401  # generate_section_page or generate_timeseries_page
@@ -603,11 +624,16 @@ def _build_group_pages(
         _was_new = not _expected.exists()
         _html_mtime_str = _fmt_mtime(_expected)
         _src = build.profiles_path if build.profiles_path is not None else _expected
+        ladcp_paths = _group_ladcp_paths(build, group_cfg)
         _skip = _mtime_skip_reason(
-            _expected, _src, build.force, skip_existing=build.skip_existing
+            _expected,
+            _src,
+            build.force,
+            *ladcp_paths,
+            skip_existing=build.skip_existing,
         )
         _note = ""
-        if _skip and _ladcp_waiting(build, group_cfg, _expected):
+        if _skip and _is_missing_ladcp(_expected, ladcp_paths):
             _note = " — LADCP available, use --force"
         out_page = page_fn(
             name,
@@ -632,31 +658,15 @@ def _build_group_pages(
         _status, _page_failed = _page_status(
             _skip + _note if _skip else None,
             out_page,
-            build.force,
-            _was_new,
-            f"src: {_fmt_mtime(_src)}",
-            f"html: {_html_mtime_str}, src: {_fmt_mtime(_src)}",
+            force=build.force,
+            is_new=_was_new,
+            new_detail=f"src: {_fmt_mtime(_src)}",
+            updated_detail=f"html: {_html_mtime_str}, src: {_fmt_mtime(_src)}",
         )
         failed += _page_failed
         print(f"  {kind} {name}: {_status}")
     print(f"  [{folder}: {perf_counter() - _t0:.1f}s]")
     return failed
-
-
-def _ladcp_waiting(build: _PageBuild, group_cfg: dict[str, Any], page: Path) -> bool:
-    """Return whether a skipped group page lacks LADCP that one of its casts now has."""
-    if build.ladcp_dir is None:
-        return False
-    casts = expand_cast_numbers(group_cfg.get("cast_numbers", []))
-    return (
-        any(
-            find_ladcp_file(build.ladcp_dir, cn, ladcp_pattern=build.ladcp_pattern)
-            is not None
-            for cn in casts
-        )
-        and page.exists()
-        and not _has_velocity_section(page)
-    )
 
 
 def _try_page(href: str, make: Any) -> int:  # noqa: ANN401  # a no-argument callable
@@ -674,7 +684,7 @@ def _try_page(href: str, make: Any) -> int:  # noqa: ANN401  # a no-argument cal
     return 0
 
 
-def _build_inventory_pages(
+def _write_inventory_pages(
     build: _PageBuild,
     cruise: str,
     ladcp_profiles_path: Path | None,
@@ -694,7 +704,7 @@ def _build_inventory_pages(
     for _src in _dataset_srcs:
         _href = f"{_src.stem}_inventory.html"
 
-        def _dataset_page(_src: Path = _src, _href: str = _href) -> None:
+        def make_dataset_page(_src: Path = _src, _href: str = _href) -> None:
             from ctdcast.reports.dataset import generate_dataset_page
 
             generate_dataset_page(
@@ -716,7 +726,7 @@ def _build_inventory_pages(
                 ),
             )
 
-        failed += _try_page(_href, _dataset_page)
+        failed += _try_page(_href, make_dataset_page)
 
     # SBE sensors page — reads the sensor catalog/linkage from profiles.nc and
     # renders the configuration / inventory / rewiring tables.  Processing page —
@@ -724,7 +734,7 @@ def _build_inventory_pages(
     # compile stores per cast.
     if _has_sensors:
 
-        def _sensors_page() -> None:
+        def make_sensors_page() -> None:
             from ctdcast.reports._sensors import generate_sensors_page
 
             generate_sensors_page(
@@ -739,7 +749,7 @@ def _build_inventory_pages(
                 inventory_href=f"{Path(profiles_path).stem}_inventory.html",
             )
 
-        def _processing_page() -> None:
+        def make_processing_page() -> None:
             from ctdcast.reports.processing import (
                 PROCESSING_HREF,
                 generate_processing_page,
@@ -756,12 +766,12 @@ def _build_inventory_pages(
                 generated_at=build.generated_at,
             )
 
-        failed += _try_page("sbe_sensors.html", _sensors_page)
-        failed += _try_page("processing.html", _processing_page)
+        failed += _try_page("sbe_sensors.html", make_sensors_page)
+        failed += _try_page("processing.html", make_processing_page)
 
     if fits_path.exists():
 
-        def _corrections_page() -> None:
+        def make_corrections_page() -> None:
             from ctdcast.reports.corrections import generate_corrections_page
 
             generate_corrections_page(
@@ -772,11 +782,11 @@ def _build_inventory_pages(
                 generated_at=build.generated_at,
             )
 
-        failed += _try_page(CORRECTIONS_TS_HREF, _corrections_page)
+        failed += _try_page(CORRECTIONS_TS_HREF, make_corrections_page)
     return failed
 
 
-def _build_index_pages(
+def _write_index_pages(
     build: _PageBuild,
     all_meta: list[dict[str, Any]],
     sections_cfg: dict[str, Any],
@@ -849,7 +859,7 @@ def _build_index_pages(
     print(f"  [timeseries.html: {perf_counter() - _t0:.1f}s]")
 
 
-def _build_map_page(
+def _write_map_page(
     build: _PageBuild,
     all_meta: list[dict[str, Any]],
     sections_cfg: dict[str, Any],
