@@ -162,8 +162,8 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
                 f"binavg.surface_bin: expected {{min, max, value}} or null, got {surface!r}"
             )
         surface = {
-            k: _number(surface.get(k, d), f"binavg.surface_bin.{k}")
-            for k, d in (("min", 0.0), ("max", 5.0), ("value", 2.5))
+            key: _number(surface.get(key, default), f"binavg.surface_bin.{key}")
+            for key, default in (("min", 0.0), ("max", 5.0), ("value", 2.5))
         }
     out["surface_bin"] = surface
     return out
@@ -312,15 +312,17 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     flag = sbs_processing.FLAG_VALUE
     columns: dict[str, np.ndarray] = {}
     bad_of: dict[str, np.ndarray] = {}
-    for v in names:
-        x = np.asarray(ds[v].values, dtype=float).copy()
-        qc = f"{v}_qc"
+    for var_name in names:
+        x = np.asarray(ds[var_name].values, dtype=float).copy()
+        qc = f"{var_name}_qc"
         if qc in ds:
-            bad_of[v] = np.isin(ds[qc].values, (4, 9))
-            x[bad_of[v]] = np.nan
-        columns[v] = x
-    t = pd.to_datetime(ds["time"].values)
-    columns["elapsed_seconds"] = np.asarray((t - t[0]).total_seconds(), dtype=float)
+            bad_of[var_name] = np.isin(ds[qc].values, (4, 9))
+            x[bad_of[var_name]] = np.nan
+        columns[var_name] = x
+    times = pd.to_datetime(ds["time"].values)
+    columns["elapsed_seconds"] = np.asarray(
+        (times - times[0]).total_seconds(), dtype=float
+    )
     columns["flag"] = np.where(
         np.asarray(
             ds.get("loop_edit_flag", xr.zeros_like(ds["time"], dtype=np.int8)).values
@@ -337,7 +339,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     keep = (
         np.isfinite(columns[control])
         if control in columns
-        else np.ones(t.size, dtype=bool)
+        else np.ones(times.size, dtype=bool)
     )
     if p["bin"] == "decibars":
         cast = {
@@ -349,7 +351,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     surface = p["surface_bin"]
 
     def run(cols: dict[str, np.ndarray]) -> xr.Dataset:
-        frame = xr.Dataset({k: ("scan", v[keep]) for k, v in cols.items()})
+        frame = xr.Dataset({kk: ("scan", vv[keep]) for kk, vv in cols.items()})
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             return sbs_processing.bin_average(
@@ -375,7 +377,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     # then skip_over/omit counted on those rows, then Loop Edit's scans out.
     rows = np.flatnonzero(keep)
     rows = rows[p["skip_over"] : max(rows.size - p["omit"], 0)]
-    entering = np.zeros(t.size, dtype=bool)
+    entering = np.zeros(times.size, dtype=bool)
     entering[rows] = True
     entering &= columns["flag"] == 0
     partial, by_var = _sea_bird_would_drop(bad_of, entering, skip=control)
@@ -383,9 +385,9 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
         binned.rename({"bin_number": "bin"}) if "bin_number" in binned.dims else binned
     )
     out = xr.Dataset(attrs=dict(ds.attrs))
-    for v in names:
-        if v in binned:
-            out[v] = ("bin", binned[v].values, dict(ds[v].attrs))
+    for var_name in names:
+        if var_name in binned:
+            out[var_name] = ("bin", binned[var_name].values, dict(ds[var_name].attrs))
     out["nbin"] = (
         "bin",
         binned["nbin"].values.astype(np.int32),
@@ -393,14 +395,14 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     )
     out["time"] = (
         "bin",
-        (t[0] + pd.to_timedelta(binned["elapsed_seconds"].values, unit="s")).values,
+        (times[0] + pd.to_timedelta(binned["elapsed_seconds"].values, unit="s")).values,
         {"long_name": "Mean time of the scans in the bin"},
     )
     for coord in ("latitude", "longitude"):
         if coord in ds.variables and ds[coord].ndim == 0:
             out[coord] = ds[coord]
     out = out.drop_vars(
-        [v for v in out.data_vars if v.startswith(("ctd_salinity", "sbe_"))]
+        [vv for vv in out.data_vars if vv.startswith(("ctd_salinity", "sbe_"))]
     )
     out = derive_salinity(out) if "pressure" in out else out
     desc = (

@@ -83,10 +83,10 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  
 
     # Apply CF metadata from VARIABLES for each known variable.  Units are already canonical
     # (set above), so this pass only fills long_name / standard_name / comment.
-    for var, meta in VARIABLES.items():
-        if var not in ds:
+    for var_name, meta in VARIABLES.items():
+        if var_name not in ds:
             continue
-        existing = dict(ds[var].attrs)
+        existing = dict(ds[var_name].attrs)
         if meta.get("long_name"):
             existing.setdefault("long_name", meta["long_name"])
         if meta.get("standard_name"):
@@ -95,18 +95,18 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  
             # Free-text provenance (e.g. the oxygen line-plumbing assumption); kept if
             # the variable already carries a more specific comment.
             existing.setdefault("comment", meta["comment"])
-        ds[var].attrs = existing
+        ds[var_name].attrs = existing
 
     # Apply CF flag metadata for QARTOD _qc variables.
-    for var in list(ds.data_vars):
-        if not var.endswith("_qc"):
+    for var_name in list(ds.data_vars):
+        if not var_name.endswith("_qc"):
             continue
-        base = var[:-3]  # strip "_qc"
+        base = var_name[:-3]  # strip "_qc"
         standard_name = None
         if base in VARIABLES and VARIABLES[base].get("standard_name"):
             standard_name = f"{VARIABLES[base]['standard_name']} status_flag"
 
-        attrs = dict(ds[var].attrs)
+        attrs = dict(ds[var_name].attrs)
         attrs["flag_values"] = _QARTOD_FLAG_VALUES
         attrs["flag_meanings"] = _QARTOD_FLAG_MEANINGS
         attrs.setdefault("conventions", "QARTOD")
@@ -115,7 +115,7 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  
         attrs["valid_max"] = np.int8(9)
         if standard_name:
             attrs["standard_name"] = standard_name
-        ds[var].attrs = attrs
+        ds[var_name].attrs = attrs
 
     global_attrs = dict(ds.attrs)
     # Default to CF-1.13, but let a caller that has already declared a richer
@@ -171,13 +171,13 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  
     # so it is off for float64 and on for everything else.  Level 4: across 18 casts
     # zlib 1/4/9 differed by under a point, so the cheapest useful level wins.
     enc: dict = dict(encoding or {})
-    for name, var in ds.variables.items():
+    for var_name, variable in ds.variables.items():
         # A caller-supplied encoding for this variable wins untouched.  No caller
         # passes one today; this keeps that contract for future ones.
-        if name in enc:
+        if var_name in enc:
             continue
         entry: dict = {}
-        is_time = np.issubdtype(var.dtype, np.datetime64)
+        is_time = np.issubdtype(variable.dtype, np.datetime64)
         if is_time:
             # Explicit CF time encoding.  Without it xarray guesses
             # ``units="days since <first timestamp>"`` as int64, which cannot hold
@@ -195,17 +195,17 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  
                     "_FillValue": np.nan,
                 }
             )
-        if var.ndim >= 1 and (is_time or np.issubdtype(var.dtype, np.number)):
+        if variable.ndim >= 1 and (is_time or np.issubdtype(variable.dtype, np.number)):
             entry["zlib"] = True
             entry["complevel"] = 4
             # shuffle is a storage filter, so decide it from the on-disk dtype:
             # a datetime variable is stored as float64 seconds (entry["dtype"]),
             # so it falls under the float64 rule too, not its datetime64 in-memory
             # dtype.
-            on_disk = np.dtype(entry.get("dtype", var.dtype))
+            on_disk = np.dtype(entry.get("dtype", variable.dtype))
             entry["shuffle"] = on_disk != np.dtype("float64")
         if entry:
-            enc[name] = entry
+            enc[var_name] = entry
 
     kw: dict = {"encoding": enc} if enc else {}
     ds.to_netcdf(str(tmp), **kw)
