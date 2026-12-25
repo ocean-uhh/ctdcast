@@ -27,7 +27,12 @@ out of its bin when its ``_qc`` is 4 (fail) or 9 (missing) — so Wild Edit's ma
 and deck flags and a failed gross-range test leave out that one value, not its whole scan — and,
 with ``exclude_flagged``, the scans Loop Edit marked are left out entirely, as SBE Data Processing
 does.  Salinity is re-derived from the binned conductivity, temperature and pressure.  Bins of a
-pressure product run down then up unless a ``split`` chose one leg.
+pressure product run down then up unless a ``split`` chose one leg.  Pressure bins are
+interpolated to the bin centre unless ``interpolate: false``, as SBE Data Processing's
+*Interpolate* option does; other bins are not interpolated unless asked.
+
+A config with no ``products`` key gets :data:`DEFAULT_PRODUCTS`, a 1 dbar downcast and upcast;
+``products: []`` makes none.
 """
 
 from __future__ import annotations
@@ -48,6 +53,15 @@ from ctdcast.processors.qc import usable_pressure
 #: Bin types, and the variable each bins on.
 BIN_TYPES = {"decibars": "pressure", "seconds": "elapsed_seconds", "scans": "nScan"}
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+#: The products made when a config declares none: a 1 dbar downcast and upcast.
+DEFAULT_PRODUCTS = [
+    {
+        "name": f"1dbar_{leg}",
+        "steps": [{"split": leg}, {"binavg": {"bin": "decibars", "size": 1}}],
+    }
+    for leg in ("down", "up")
+]
 
 
 def check_split(params: object) -> str:
@@ -83,7 +97,7 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
         ``bin`` (``decibars``, ``seconds``, ``scans``), ``size``, and optionally
         ``exclude_flagged`` (default true), ``min_scans`` (1), ``max_scans``, ``skip_over`` (scans
         dropped at the start, 0), ``omit`` (at the end, 0), ``surface_bin``
-        (``{min, max, value}`` or null) and ``interpolate`` (false).
+        (``{min, max, value}`` or null) and ``interpolate`` (true for ``decibars``, else false).
 
     Returns
     -------
@@ -127,7 +141,10 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError(f"binavg.{key}: expected a whole number, got {value!r}")
         out[key] = value
-    for key, default in (("exclude_flagged", True), ("interpolate", False)):
+    for key, default in (
+        ("exclude_flagged", True),
+        ("interpolate", kind == "decibars"),
+    ):
         value = params.get(key, default)
         if not isinstance(value, bool):
             raise ValueError(f"binavg.{key}: expected true or false, got {value!r}")
@@ -204,6 +221,27 @@ def check_products(products: object) -> list[dict]:  # noqa: C901  # complexity 
             except ValueError as exc:
                 raise ValueError(f"{where}.steps[{j}] {step}: {exc}") from exc
     return products
+
+
+def products_to_make(data_processing: dict | None) -> tuple[list[dict], bool]:
+    """Return the products a config asks for, and whether they are the default.
+
+    Parameters
+    ----------
+    data_processing : dict or None
+        The config's ``data_processing`` block.
+
+    Returns
+    -------
+    products : list of dict
+        The declared products, or :data:`DEFAULT_PRODUCTS` when there is no ``products`` key.
+    is_default : bool
+        True when the default products were returned.
+    """
+    declared = (data_processing or {}).get("products")
+    if declared is None:
+        return DEFAULT_PRODUCTS, True
+    return declared, False
 
 
 def _leg_slice(ds: xr.Dataset, leg: str) -> slice:
@@ -368,7 +406,8 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     desc = (
         f"bin {p['bin']} size {p['size']:g}, exclude_flagged="
         f"{'yes' if p['exclude_flagged'] else 'no'}, min_scans {p['min_scans']}, "
-        f"skip_over {p['skip_over']}, omit {p['omit']}"
+        f"skip_over {p['skip_over']}, omit {p['omit']}, "
+        f"interpolate={'yes' if p['interpolate'] else 'no'}"
         + (f", surface bin {surface}" if surface else "")
         + (f", {leg}cast" if leg else "")
     )

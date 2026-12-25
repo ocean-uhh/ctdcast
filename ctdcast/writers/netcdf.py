@@ -25,7 +25,7 @@ _QARTOD_FLAG_MEANINGS = (
 )
 
 
-def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> None:  # noqa: C901  # complexity 16; to split
+def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> str:  # noqa: C901  # complexity 16; to split
     """Write *ds* to *path* with CF-1.13 attributes and QARTOD flag metadata.
 
     Each registered variable's ``units`` is first canonicalised to its CF spelling by
@@ -57,6 +57,11 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> None: 
         Output netCDF path.
     encoding:
         Optional xarray encoding dict passed through to ``to_netcdf``.
+
+    Returns
+    -------
+    str
+        The ``tracking_id`` written into the file.
     """
     ds = ds.copy()
 
@@ -205,3 +210,4 @@ def write(ds: xr.Dataset, path: Path, *, encoding: dict | None = None) -> None: 
     kw: dict = {"encoding": enc} if enc else {}
     ds.to_netcdf(str(tmp), **kw)
     tmp.replace(path)
+    return global_attrs["tracking_id"]

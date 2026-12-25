@@ -37,7 +37,11 @@ from ctdcast.processors.history import (
     add_processing_level,
     append_history,
 )
-from ctdcast.processors.products import describe_product_steps, make_product
+from ctdcast.processors.products import (
+    describe_product_steps,
+    make_product,
+    products_to_make,
+)
 from ctdcast.processors.sensor_catalog import read_cast_sensor_catalog
 from ctdcast.processors.stage_layout import (
     group_by_cast,
@@ -224,14 +228,15 @@ def _make_products(
 
 
 def _stamp_product_divergence(
-    ds: xr.Dataset, made: list[tuple[dict, xr.Dataset | None]]
+    ds: xr.Dataset, made: list[tuple[dict, xr.Dataset | None]], *, default: bool = False
 ) -> None:
     """Record on the stage-3 file the products made, and each Bin Average that kept part of a flagged scan.
 
     ``products_made`` names every product made and its steps, so the cast's processing record
     lists the product whether or not anything was flagged.  The cast page reads the partly
     flagged count (the products themselves are separate files), so the divergence from
-    seabirdscientific is shown where the cast's processing is.
+    seabirdscientific is shown where the cast's processing is.  With *default*, the line says
+    that these are the default products, made because the config declares none.
     """
     made_lines = [
         f"{product['name']}: {describe_product_steps(product.get('steps', []))}"
@@ -239,7 +244,8 @@ def _stamp_product_divergence(
         if out is not None
     ]
     if made_lines:
-        ds.attrs["products_made"] = " | ".join(made_lines)
+        prefix = "default (no products declared): " if default else ""
+        ds.attrs["products_made"] = prefix + " | ".join(made_lines)
     lines = [
         f"{product['name']}: {out.attrs['bin_average_partly_flagged']}"
         for product, out in made
@@ -250,14 +256,18 @@ def _stamp_product_divergence(
 
 
 def _write_products(
-    made: list[tuple[dict, xr.Dataset | None]], root: Path, stem: str
+    made: list[tuple[dict, xr.Dataset | None]], root: Path, stem: str, source_id: str
 ) -> int:
-    """Write the products made by :func:`_make_products`; return how many failed (made or written)."""
+    """Write the products made by :func:`_make_products`; return how many failed (made or written).
+
+    Each product's ``source_tracking_id`` is *source_id*, the stage-3 file's ``tracking_id``.
+    """
     failed = 0
     for product, out in made:
         if out is None:
             failed += 1
             continue
+        out.attrs["source_tracking_id"] = source_id
         path = product_path(root, stem, product["name"])
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -519,7 +529,9 @@ def run(  # noqa: C901  # complexity 15; to split
 
     # A malformed correction block fails once, here, not as one error per cast.
     validate_data_processing((cruise_cfg or {}).get("data_processing"))
-    products = ((cruise_cfg or {}).get("data_processing") or {}).get("products") or []
+    products, default_products = products_to_make(
+        (cruise_cfg or {}).get("data_processing")
+    )
     groups = group_by_cast(root)
     n = n_skipped = n_failed = n_products_failed = 0
     for cast_id in sorted(groups):
@@ -591,13 +603,19 @@ def run(  # noqa: C901  # complexity 15; to split
                     )
             ds.close()
             ds = None  # prevent double-close in finally; file released before write
+            if default_products:
+                append_history(
+                    ds_out.attrs,
+                    "products: none declared; made the default 1dbar_down and 1dbar_up",
+                    stage="stage3",
+                )
             made = _make_products(ds_out, products, cast_id, steps_ctx.marked)
-            _stamp_product_divergence(ds_out, made)
+            _stamp_product_divergence(ds_out, made, default=default_products)
             target.parent.mkdir(parents=True, exist_ok=True)
-            _write_nc(ds_out, target)
+            stage3_id = _write_nc(ds_out, target)
             print(f"  ok: {target.name}")
             n += 1
-            n_products_failed += _write_products(made, root, stem)
+            n_products_failed += _write_products(made, root, stem, stage3_id)
         except Exception as exc:  # noqa: BLE001
             print(
                 f"  FAILED: {input_path.name}  ({type(exc).__name__}: {exc})",

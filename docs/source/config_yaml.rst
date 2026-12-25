@@ -351,7 +351,9 @@ block that reproduces a cruise's own Sea-Bird processing; ``ctdcast fit`` sugges
        product-only, since the stage-3 file keeps every scan, and ``binavg`` comes last.  Written
        to ``<ctd_root>/products/<name>/<cast>_<name>.nc``.  ``ctdcast inspect`` puts a CNV's
        Split and Bin Average into a product (two, one per leg, after a Split).  The stage-3 file
-       records each product made and its steps in ``products_made``.
+       records each product made and its steps in ``products_made``.  Without a ``products``
+       key, stage 3 makes ``1dbar_down`` and ``1dbar_up`` (Split, then Bin Average 1 dbar) and
+       says so in ``history`` and ``products_made``; ``products: []`` makes none.
 
 The steps, as Sea-Bird names its modules:
 
@@ -413,7 +415,8 @@ The steps, as Sea-Bird names its modules:
    * - ``binavg``
      - Product only, and last: ``bin`` (``decibars``, ``seconds``, ``scans``), ``size``, and
        optionally ``min_scans``, ``max_scans``, ``skip_over``, ``omit``, ``surface_bin: {min, max, value}`` and
-       ``interpolate``.  A value whose ``_qc`` is 4 or 9 is left out of its own bin only, so one
+       ``interpolate`` (default ``true`` for ``decibars``, which puts each bin's values at the bin
+       centre as SBE Data Processing's *Interpolate* option does; ``false`` for other bins).  A value whose ``_qc`` is 4 or 9 is left out of its own bin only, so one
        marked oxygen value does not remove that scan's temperature — unlike
        ``seabirdscientific``, which drops the whole scan (:ref:`sbe_differences`); a scan whose
        pressure is flagged 4 or 9 has no bin at all.  Scans Loop Edit marked are always left out
