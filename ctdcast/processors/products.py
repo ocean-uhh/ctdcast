@@ -223,8 +223,8 @@ def check_products(products: object) -> list[dict]:  # noqa: C901  # complexity 
     return products
 
 
-def products_to_make(data_processing: dict | None) -> tuple[list[dict], bool]:
-    """Return the products a config asks for, and whether they are the default.
+def resolve_products(data_processing: dict | None) -> list[dict]:
+    """Return the products a config asks for: its ``products``, or :data:`DEFAULT_PRODUCTS` without one.
 
     Parameters
     ----------
@@ -233,15 +233,11 @@ def products_to_make(data_processing: dict | None) -> tuple[list[dict], bool]:
 
     Returns
     -------
-    products : list of dict
-        The declared products, or :data:`DEFAULT_PRODUCTS` when there is no ``products`` key.
-    is_default : bool
-        True when the default products were returned.
+    list of dict
+        The declared products; :data:`DEFAULT_PRODUCTS` itself when there is no ``products`` key.
     """
     declared = (data_processing or {}).get("products")
-    if declared is None:
-        return DEFAULT_PRODUCTS, True
-    return declared, False
+    return DEFAULT_PRODUCTS if declared is None else declared
 
 
 def _leg_slice(ds: xr.Dataset, leg: str) -> slice:

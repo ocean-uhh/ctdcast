@@ -6,12 +6,14 @@ import numpy as np
 import pytest
 import xarray as xr
 
+from ctdcast.analysis.processing_record import processing_rows
 from ctdcast.processors.products import (
+    DEFAULT_PRODUCTS,
     bin_average,
     check_binavg,
     check_products,
     make_product,
-    products_to_make,
+    resolve_products,
     split_leg,
 )
 
@@ -186,18 +188,20 @@ def test_no_products_key_makes_the_default_down_and_up(tmp_path):
         "1dbar_up",
     ]
     with xr.open_dataset(stage3_file, engine="netcdf4") as ds:
-        assert ds.attrs["products_made"].startswith("default (no products declared): ")
         assert "made the default 1dbar_down and 1dbar_up" in ds.attrs["history"]
+        steps = [row.step for row in processing_rows(ds)]
+    assert "binavg (1dbar_down)" in steps and "binavg (1dbar_up)" in steps
     (path,) = (tmp_path / "ctd" / "products" / "1dbar_down").glob("*.nc")
     with xr.open_dataset(path, engine="netcdf4") as prod:
         pressure = prod["pressure"].values
+        assert "made the default 1dbar_down and 1dbar_up" in prod.attrs["history"]
     np.testing.assert_array_equal(pressure, np.round(pressure))
 
 
 def test_an_empty_products_list_makes_none():
-    assert products_to_make({"products": []}) == ([], False)
-    products, is_default = products_to_make(None)
-    assert is_default and [p["name"] for p in products] == ["1dbar_down", "1dbar_up"]
+    assert resolve_products({"products": []}) == []
+    assert resolve_products(None) is DEFAULT_PRODUCTS
+    assert check_products(DEFAULT_PRODUCTS) == DEFAULT_PRODUCTS
 
 
 def test_pressure_bins_interpolate_by_default():

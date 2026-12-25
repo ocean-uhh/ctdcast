@@ -416,7 +416,9 @@ The steps, as Sea-Bird names its modules:
      - Product only, and last: ``bin`` (``decibars``, ``seconds``, ``scans``), ``size``, and
        optionally ``min_scans``, ``max_scans``, ``skip_over``, ``omit``, ``surface_bin: {min, max, value}`` and
        ``interpolate`` (default ``true`` for ``decibars``, which puts each bin's values at the bin
-       centre as SBE Data Processing's *Interpolate* option does; ``false`` for other bins).  A value whose ``_qc`` is 4 or 9 is left out of its own bin only, so one
+       centre as SBE Data Processing's *Interpolate* option does; ``false`` for other bins).  Put a
+       ``split`` before a pressure Bin Average: binned over both legs, the deepest bin holds scans
+       of both.  A value whose ``_qc`` is 4 or 9 is left out of its own bin only, so one
        marked oxygen value does not remove that scan's temperature — unlike
        ``seabirdscientific``, which drops the whole scan (:ref:`sbe_differences`); a scan whose
        pressure is flagged 4 or 9 has no bin at all.  Scans Loop Edit marked are always left out
