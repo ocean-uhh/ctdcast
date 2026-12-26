@@ -9,21 +9,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Stage 3 makes a 1 dbar downcast and upcast product (`1dbar_down`, `1dbar_up`) when the config declares no `products`; `products: []` makes none (#80).
+- Stage 3 makes a 1 dbar downcast and upcast product (`1dbar_down`, `1dbar_up`) when the config declares no `products`; `products: []` makes none; rerun stage 3 (#80).
 
 ### Fixed
 
-- A product's `source_tracking_id` names the stage-3 file it was made from, not the stage-2 file (#80).
+- A product's `source_tracking_id` names the stage-3 file it was made from, not the stage-2 file; rerun stage 3 (#80).
 - `ctdcast report` says "LADCP available, use --force" only when a page lacks a velocity figure or is older than its LADCP files, and rebuilds section and time-series pages when their LADCP files change (#79).
 
 ### Changed
 
-- Bin Average on pressure bins interpolates to the bin centre by default (`binavg.interpolate: true`), so binned values change; set `interpolate: false` for the old bin means (#80).
+- Bin Average on pressure bins interpolates to the bin centre by default (`binavg.interpolate: true`), so binned values change; set `interpolate: false` for the old bin means; rerun stage 3 (#80).
 - Split the six most complex functions (`check_contributors`, `validate`, `report`, stage-1 normalise, the stage-3 record rows, init's group detection) into helpers; output unchanged (#79).
 
 ## [0.5.0] — 2026-12-21
 
 Raw `.hex` processing (stages 1–3) has not yet been compared end to end with Sea-Bird's own processing on a full cruise; check results against Sea-Bird CNVs before relying on them.
+
+Rerun from stage 1: files of stages 1 to 3 change (#68, #69).
 
 ### Added
 
