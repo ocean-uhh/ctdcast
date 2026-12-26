@@ -6,11 +6,14 @@ import numpy as np
 import pytest
 import xarray as xr
 
+from ctdcast.analysis.processing_record import processing_rows
 from ctdcast.processors.products import (
+    DEFAULT_PRODUCTS,
     bin_average,
     check_binavg,
     check_products,
     make_product,
+    resolve_products,
     split_leg,
 )
 
@@ -129,7 +132,8 @@ def test_product_runs_its_own_loop_edit(hex_stage2):
     assert prod.attrs["product_name"] == "x"
 
 
-def test_stage3_run_writes_products_beside_the_stage3_file(tmp_path):
+def _run_stages(tmp_path: Path, cfg: dict) -> Path:
+    """Run stages 1-3 on the hex slice; return the stage-3 file."""
     from ctdcast.processors.stage1 import stage1
     from ctdcast.processors.stage2 import run as stage2_run
     from ctdcast.processors.stage3 import run as stage3_run
@@ -138,6 +142,15 @@ def test_stage3_run_writes_products_beside_the_stage3_file(tmp_path):
     raw.mkdir()
     for name in ("MIXSED2_011.hex", "MIXSED2_011.XMLCON"):
         shutil.copy(FIX / "hex_slice" / name, raw / name)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        stage1(raw, tmp_path / "ctd", backend="hex", pattern="*.[hH][eE][xX]")
+        stage2_run(tmp_path / "ctd")
+        stage3_run(tmp_path / "ctd", cruise_cfg=cfg)
+    return next((tmp_path / "ctd" / "stage3").glob("*.nc"))
+
+
+def test_stage3_run_writes_products_beside_the_stage3_file(tmp_path):
     cfg = {
         "data_processing": {
             "steps": [{"wildedit": {}}],
@@ -153,20 +166,53 @@ def test_stage3_run_writes_products_beside_the_stage3_file(tmp_path):
             ],
         }
     }
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        stage1(raw, tmp_path / "ctd", backend="hex", pattern="*.[hH][eE][xX]")
-        stage2_run(tmp_path / "ctd")
-        stage3_run(tmp_path / "ctd", cruise_cfg=cfg)
-    stage3_file = next((tmp_path / "ctd" / "stage3").glob("*.nc"))
+    stage3_file = _run_stages(tmp_path, cfg)
+    with xr.open_dataset(stage3_file, engine="netcdf4") as ds:
+        assert "time" in ds.dims and "bin" not in ds.dims
+        stage3_id = ds.attrs["tracking_id"]
     for name in ("1sec", "1dbar_down"):
         (path,) = (tmp_path / "ctd" / "products" / name).glob("*.nc")
         assert path.name.endswith(f"_{name}.nc")
         with xr.open_dataset(path, engine="netcdf4") as prod:
             assert prod.attrs["product_name"] == name
             assert "bin" in prod.dims
+            assert prod.attrs["source_tracking_id"] == stage3_id
+
+
+def test_no_products_key_makes_the_default_down_and_up(tmp_path):
+    stage3_file = _run_stages(
+        tmp_path, {"data_processing": {"steps": [{"wildedit": {}}]}}
+    )
+    assert sorted(p.name for p in (tmp_path / "ctd" / "products").iterdir()) == [
+        "1dbar_down",
+        "1dbar_up",
+    ]
     with xr.open_dataset(stage3_file, engine="netcdf4") as ds:
-        assert "time" in ds.dims and "bin" not in ds.dims
+        assert "made the default 1dbar_down and 1dbar_up" in ds.attrs["history"]
+        steps = [row.step for row in processing_rows(ds)]
+    assert "binavg (1dbar_down)" in steps and "binavg (1dbar_up)" in steps
+    (path,) = (tmp_path / "ctd" / "products" / "1dbar_down").glob("*.nc")
+    with xr.open_dataset(path, engine="netcdf4") as prod:
+        pressure = prod["pressure"].values
+        assert "made the default 1dbar_down and 1dbar_up" in prod.attrs["history"]
+    np.testing.assert_array_equal(pressure, np.round(pressure))
+
+
+def test_an_empty_products_list_makes_none():
+    assert resolve_products({"products": []}) == []
+    assert resolve_products(None) is DEFAULT_PRODUCTS
+    assert check_products(DEFAULT_PRODUCTS) == DEFAULT_PRODUCTS
+
+
+def test_pressure_bins_interpolate_by_default():
+    assert check_binavg({"bin": "decibars", "size": 1})["interpolate"] is True
+    assert check_binavg({"bin": "seconds", "size": 1})["interpolate"] is False
+    assert (
+        check_binavg({"bin": "decibars", "size": 1, "interpolate": False})[
+            "interpolate"
+        ]
+        is False
+    )
 
 
 def test_split_leaves_its_input_alone(hex_stage2):

@@ -352,7 +352,8 @@ One cast in, one cast out, once per cast.
   mark values in ``_qc`` and keep them; Loop Edit's whole-scan marks are also kept as
   ``loop_edit_flag``. The stage-3 file keeps every scan; Split and Bin Average make
   **products** beside it (``data_processing.products``: a 1 dbar downcast, a 1 s series), each
-  its own file under ``<ctd_root>/products/``. A cast not at its native scan rate, or one
+  its own file under ``<ctd_root>/products/``; a config that declares none gets a 1 dbar downcast
+  and upcast. A cast not at its native scan rate, or one
   Sea-Bird already processed the same way, skips the native-rate steps with a warning and still
   gets the calibration, salinity and QC. ``seabirdscientific`` is meant to match SBE Data
   Processing, Sea-Bird's Windows program, and mostly does; where it appears not to, ctdcast

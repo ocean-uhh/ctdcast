@@ -37,7 +37,12 @@ from ctdcast.processors.history import (
     add_processing_level,
     append_history,
 )
-from ctdcast.processors.products import describe_product_steps, make_product
+from ctdcast.processors.products import (
+    DEFAULT_PRODUCTS,
+    describe_product_steps,
+    make_product,
+    resolve_products,
+)
 from ctdcast.processors.sensor_catalog import read_cast_sensor_catalog
 from ctdcast.processors.stage_layout import (
     group_by_cast,
@@ -224,14 +229,15 @@ def _make_products(
 
 
 def _stamp_product_divergence(
-    ds: xr.Dataset, made: list[tuple[dict, xr.Dataset | None]]
+    ds: xr.Dataset, made: list[tuple[dict, xr.Dataset | None]], *, default: bool = False
 ) -> None:
     """Record on the stage-3 file the products made, and each Bin Average that kept part of a flagged scan.
 
     ``products_made`` names every product made and its steps, so the cast's processing record
     lists the product whether or not anything was flagged.  The cast page reads the partly
     flagged count (the products themselves are separate files), so the divergence from
-    seabirdscientific is shown where the cast's processing is.
+    seabirdscientific is shown where the cast's processing is.  With *default*, the history of
+    the stage-3 file and of each product made says these are the default products.
     """
     made_lines = [
         f"{product['name']}: {describe_product_steps(product.get('steps', []))}"
@@ -240,6 +246,16 @@ def _stamp_product_divergence(
     ]
     if made_lines:
         ds.attrs["products_made"] = " | ".join(made_lines)
+    if default and made_lines:
+        names = " and ".join(
+            product["name"] for product, out in made if out is not None
+        )
+        for attrs in [ds.attrs] + [out.attrs for _, out in made if out is not None]:
+            append_history(
+                attrs,
+                f"products: none declared; made the default {names}",
+                stage="stage3",
+            )
     lines = [
         f"{product['name']}: {out.attrs['bin_average_partly_flagged']}"
         for product, out in made
@@ -250,25 +266,26 @@ def _stamp_product_divergence(
 
 
 def _write_products(
-    made: list[tuple[dict, xr.Dataset | None]], root: Path, stem: str
+    made: list[tuple[dict, xr.Dataset | None]], root: Path, stem: str, source_id: str
 ) -> int:
-    """Write the products made by :func:`_make_products`; return how many failed (made or written)."""
+    """Write the products made by :func:`_make_products`, naming *source_id* as their source; return how many failed."""
     failed = 0
     for product, out in made:
         if out is None:
             failed += 1
             continue
-        path = product_path(root, stem, product["name"])
+        out.attrs["source_tracking_id"] = source_id
+        out_path = product_path(root, stem, product["name"])
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            _write_nc(out, path)
-            print(f"  ok: {path.parent.name}/{path.name}")
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            _write_nc(out, out_path)
+            print(f"  ok: {out_path.parent.name}/{out_path.name}")
         except Exception as exc:  # noqa: BLE001
             # One product failing to write names that product only; the stage-3 file and the
             # other products stand.  A file from an earlier run may still be there.
             print(
-                f"  FAILED writing product {product['name']}: {path.name}  "
-                f"({type(exc).__name__}: {exc}); any older {path.name} is stale",
+                f"  FAILED writing product {product['name']}: {out_path.name}  "
+                f"({type(exc).__name__}: {exc}); any older {out_path.name} is stale",
                 file=sys.stderr,
             )
             failed += 1
@@ -511,15 +528,15 @@ def run(  # noqa: C901  # complexity 15; to split
             "--stage 1 first and check that the config's data: block sets cnv_dir or hex_dir."
         )
 
-    cruise_cfg: dict | None = kw.get("cruise_cfg")  # type: ignore[assignment]
+    cruise_config: dict | None = kw.get("cruise_cfg")  # type: ignore[assignment]
     # A declared ``D`` is a human claim about a finished cruise (OceanSITES table 4), not
     # something stage 3 can infer from having applied a slope; stamp it per cast, and warn
     # (naming the cast) when nothing in the config backs the claim.
     declare_delayed = str((cruise_info or {}).get("data_mode", "")).upper() == "D"
 
     # A malformed correction block fails once, here, not as one error per cast.
-    validate_data_processing((cruise_cfg or {}).get("data_processing"))
-    products = ((cruise_cfg or {}).get("data_processing") or {}).get("products") or []
+    validate_data_processing((cruise_config or {}).get("data_processing"))
+    products = resolve_products((cruise_config or {}).get("data_processing"))
     groups = group_by_cast(root)
     n = n_skipped = n_failed = n_products_failed = 0
     for cast_id in sorted(groups):
@@ -552,7 +569,7 @@ def run(  # noqa: C901  # complexity 15; to split
             steps_ctx = StepContext()
             ds_out = stage3(
                 ds,
-                cruise_cfg=cruise_cfg,
+                cruise_cfg=cruise_config,
                 cast_number=cast_id[0],
                 cast_label=format_cast_id(*cast_id),
                 context=steps_ctx,
@@ -563,8 +580,8 @@ def run(  # noqa: C901  # complexity 15; to split
             if _src_id:
                 ds_out.attrs["source_tracking_id"] = _src_id
             ds_out.attrs["processing_stage"] = 3
-            _stamp_preferred_sensors(ds_out, cruise_cfg, cast_id[0])
-            _build_preferred_composites(ds_out, cruise_cfg, cast_id[0])
+            _stamp_preferred_sensors(ds_out, cruise_config, cast_id[0])
+            _build_preferred_composites(ds_out, cruise_config, cast_id[0])
             if declare_delayed:
                 ds_out.attrs["data_mode"] = "D"
                 # The claim is backed only if a calibration was actually applied — detected by
@@ -592,12 +609,14 @@ def run(  # noqa: C901  # complexity 15; to split
             ds.close()
             ds = None  # prevent double-close in finally; file released before write
             made = _make_products(ds_out, products, cast_id, steps_ctx.marked)
-            _stamp_product_divergence(ds_out, made)
+            _stamp_product_divergence(
+                ds_out, made, default=products is DEFAULT_PRODUCTS
+            )
             target.parent.mkdir(parents=True, exist_ok=True)
-            _write_nc(ds_out, target)
+            stage3_id = _write_nc(ds_out, target)
             print(f"  ok: {target.name}")
             n += 1
-            n_products_failed += _write_products(made, root, stem)
+            n_products_failed += _write_products(made, root, stem, stage3_id)
         except Exception as exc:  # noqa: BLE001
             print(
                 f"  FAILED: {input_path.name}  ({type(exc).__name__}: {exc})",

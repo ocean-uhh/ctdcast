@@ -27,7 +27,12 @@ out of its bin when its ``_qc`` is 4 (fail) or 9 (missing) — so Wild Edit's ma
 and deck flags and a failed gross-range test leave out that one value, not its whole scan — and,
 with ``exclude_flagged``, the scans Loop Edit marked are left out entirely, as SBE Data Processing
 does.  Salinity is re-derived from the binned conductivity, temperature and pressure.  Bins of a
-pressure product run down then up unless a ``split`` chose one leg.
+pressure product run down then up unless a ``split`` chose one leg.  Pressure bins are
+interpolated to the bin centre unless ``interpolate: false``, as SBE Data Processing's
+*Interpolate* option does; other bins are not interpolated unless asked.
+
+A config with no ``products`` key gets :data:`DEFAULT_PRODUCTS`, a 1 dbar downcast and upcast;
+``products: []`` makes none.
 """
 
 from __future__ import annotations
@@ -48,6 +53,15 @@ from ctdcast.processors.qc import usable_pressure
 #: Bin types, and the variable each bins on.
 BIN_TYPES = {"decibars": "pressure", "seconds": "elapsed_seconds", "scans": "nScan"}
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+#: The products made when a config declares none: a 1 dbar downcast and upcast.
+DEFAULT_PRODUCTS = [
+    {
+        "name": f"1dbar_{leg}",
+        "steps": [{"split": leg}, {"binavg": {"bin": "decibars", "size": 1}}],
+    }
+    for leg in ("down", "up")
+]
 
 
 def check_split(params: object) -> str:
@@ -83,7 +97,7 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
         ``bin`` (``decibars``, ``seconds``, ``scans``), ``size``, and optionally
         ``exclude_flagged`` (default true), ``min_scans`` (1), ``max_scans``, ``skip_over`` (scans
         dropped at the start, 0), ``omit`` (at the end, 0), ``surface_bin``
-        (``{min, max, value}`` or null) and ``interpolate`` (false).
+        (``{min, max, value}`` or null) and ``interpolate`` (true for ``decibars``, else false).
 
     Returns
     -------
@@ -127,7 +141,10 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError(f"binavg.{key}: expected a whole number, got {value!r}")
         out[key] = value
-    for key, default in (("exclude_flagged", True), ("interpolate", False)):
+    for key, default in (
+        ("exclude_flagged", True),
+        ("interpolate", kind == "decibars"),
+    ):
         value = params.get(key, default)
         if not isinstance(value, bool):
             raise ValueError(f"binavg.{key}: expected true or false, got {value!r}")
@@ -145,8 +162,8 @@ def check_binavg(params: object) -> dict:  # noqa: C901  # complexity 12; to spl
                 f"binavg.surface_bin: expected {{min, max, value}} or null, got {surface!r}"
             )
         surface = {
-            k: _number(surface.get(k, d), f"binavg.surface_bin.{k}")
-            for k, d in (("min", 0.0), ("max", 5.0), ("value", 2.5))
+            key: _number(surface.get(key, default), f"binavg.surface_bin.{key}")
+            for key, default in (("min", 0.0), ("max", 5.0), ("value", 2.5))
         }
     out["surface_bin"] = surface
     return out
@@ -204,6 +221,23 @@ def check_products(products: object) -> list[dict]:  # noqa: C901  # complexity 
             except ValueError as exc:
                 raise ValueError(f"{where}.steps[{j}] {step}: {exc}") from exc
     return products
+
+
+def resolve_products(data_processing: dict | None) -> list[dict]:
+    """Return the products a config asks for: its ``products``, or :data:`DEFAULT_PRODUCTS` without one.
+
+    Parameters
+    ----------
+    data_processing : dict or None
+        The config's ``data_processing`` block.
+
+    Returns
+    -------
+    list of dict
+        The declared products; :data:`DEFAULT_PRODUCTS` itself when there is no ``products`` key.
+    """
+    declared = (data_processing or {}).get("products")
+    return DEFAULT_PRODUCTS if declared is None else declared
 
 
 def _leg_slice(ds: xr.Dataset, leg: str) -> slice:
@@ -274,15 +308,17 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     flag = sbs_processing.FLAG_VALUE
     columns: dict[str, np.ndarray] = {}
     bad_of: dict[str, np.ndarray] = {}
-    for v in names:
-        x = np.asarray(ds[v].values, dtype=float).copy()
-        qc = f"{v}_qc"
+    for var_name in names:
+        x = np.asarray(ds[var_name].values, dtype=float).copy()
+        qc = f"{var_name}_qc"
         if qc in ds:
-            bad_of[v] = np.isin(ds[qc].values, (4, 9))
-            x[bad_of[v]] = np.nan
-        columns[v] = x
-    t = pd.to_datetime(ds["time"].values)
-    columns["elapsed_seconds"] = np.asarray((t - t[0]).total_seconds(), dtype=float)
+            bad_of[var_name] = np.isin(ds[qc].values, (4, 9))
+            x[bad_of[var_name]] = np.nan
+        columns[var_name] = x
+    times = pd.to_datetime(ds["time"].values)
+    columns["elapsed_seconds"] = np.asarray(
+        (times - times[0]).total_seconds(), dtype=float
+    )
     columns["flag"] = np.where(
         np.asarray(
             ds.get("loop_edit_flag", xr.zeros_like(ds["time"], dtype=np.int8)).values
@@ -299,7 +335,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     keep = (
         np.isfinite(columns[control])
         if control in columns
-        else np.ones(t.size, dtype=bool)
+        else np.ones(times.size, dtype=bool)
     )
     if p["bin"] == "decibars":
         cast = {
@@ -311,7 +347,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     surface = p["surface_bin"]
 
     def run(cols: dict[str, np.ndarray]) -> xr.Dataset:
-        frame = xr.Dataset({k: ("scan", v[keep]) for k, v in cols.items()})
+        frame = xr.Dataset({kk: ("scan", vv[keep]) for kk, vv in cols.items()})
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             return sbs_processing.bin_average(
@@ -337,7 +373,7 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     # then skip_over/omit counted on those rows, then Loop Edit's scans out.
     rows = np.flatnonzero(keep)
     rows = rows[p["skip_over"] : max(rows.size - p["omit"], 0)]
-    entering = np.zeros(t.size, dtype=bool)
+    entering = np.zeros(times.size, dtype=bool)
     entering[rows] = True
     entering &= columns["flag"] == 0
     partial, by_var = _sea_bird_would_drop(bad_of, entering, skip=control)
@@ -345,9 +381,9 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
         binned.rename({"bin_number": "bin"}) if "bin_number" in binned.dims else binned
     )
     out = xr.Dataset(attrs=dict(ds.attrs))
-    for v in names:
-        if v in binned:
-            out[v] = ("bin", binned[v].values, dict(ds[v].attrs))
+    for var_name in names:
+        if var_name in binned:
+            out[var_name] = ("bin", binned[var_name].values, dict(ds[var_name].attrs))
     out["nbin"] = (
         "bin",
         binned["nbin"].values.astype(np.int32),
@@ -355,20 +391,21 @@ def bin_average(ds: xr.Dataset, params: dict) -> xr.Dataset:
     )
     out["time"] = (
         "bin",
-        (t[0] + pd.to_timedelta(binned["elapsed_seconds"].values, unit="s")).values,
+        (times[0] + pd.to_timedelta(binned["elapsed_seconds"].values, unit="s")).values,
         {"long_name": "Mean time of the scans in the bin"},
     )
     for coord in ("latitude", "longitude"):
         if coord in ds.variables and ds[coord].ndim == 0:
             out[coord] = ds[coord]
     out = out.drop_vars(
-        [v for v in out.data_vars if v.startswith(("ctd_salinity", "sbe_"))]
+        [vv for vv in out.data_vars if vv.startswith(("ctd_salinity", "sbe_"))]
     )
     out = derive_salinity(out) if "pressure" in out else out
     desc = (
         f"bin {p['bin']} size {p['size']:g}, exclude_flagged="
         f"{'yes' if p['exclude_flagged'] else 'no'}, min_scans {p['min_scans']}, "
-        f"skip_over {p['skip_over']}, omit {p['omit']}"
+        f"skip_over {p['skip_over']}, omit {p['omit']}, "
+        f"interpolate={'yes' if p['interpolate'] else 'no'}"
         + (f", surface bin {surface}" if surface else "")
         + (f", {leg}cast" if leg else "")
     )

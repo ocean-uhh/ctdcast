@@ -118,7 +118,7 @@ def test_a_product_that_fails_to_write_names_only_itself(
         real(ds, path)
 
     monkeypatch.setattr(s3, "_write_nc", flaky)
-    assert s3._write_products(made, tmp_path, "MIXSED2_011") == 1
+    assert s3._write_products(made, tmp_path, "MIXSED2_011", "stage3-id") == 1
     err = capsys.readouterr().err
     assert "FAILED writing product bad" in err
     assert (tmp_path / "products" / "good" / "MIXSED2_011_good.nc").exists()
