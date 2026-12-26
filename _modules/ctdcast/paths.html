@@ -1,0 +1,544 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ctdcast.paths &mdash; ctdcast v0.5.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=20758594" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=e663822d"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            ctdcast
+              <img src="../../_static/ctdcast.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../demo.html">About the demo report</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://ocean-uhh.github.io/ctdcast/_static/demo/index.html">Demo report</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Concepts</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../processing_framework.html">ctdcast processing framework</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../provenance_roadmap.html">Provenance roadmap</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configuration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../config_yaml.html">config.yaml</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../cruise_metadata.html">Cruise metadata (<code class="docutils literal notranslate"><span class="pre">cruise_info</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ctd_groupings.html">ctd_groupings.yaml</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../registries.html">Registries</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Outputs</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../data_files.html">Data files (netCDF)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../report_output.html">Report output</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../cli_reference.html">CLI reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development and releases</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../development.html">Development and debugging switches</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../migrating_0_5_0.html">Migrating to 0.5.0</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../migrating_0_4_0.html">Migrating to 0.4.0</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Links</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/ocean-uhh/ctdcast">GitHub repository</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">ctdcast</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">ctdcast.paths</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for ctdcast.paths</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Where a cruise's CTD and LADCP data are: the paths file (``&lt;project&gt;.paths.yaml``).</span>
+
+<span class="sd">A cruise config says how to process the casts; the paths file says where the files are, so one</span>
+<span class="sd">config runs on any machine that has the data. A relative path in the paths file is relative to</span>
+<span class="sd">the paths file's folder, and ``~`` is expanded, so a paths file kept beside the data on a ship</span>
+<span class="sd">drive works wherever each laptop mounts the drive.</span>
+
+<span class="sd">The file holds the keys of :data:`PATHS_FIELDS` either at the top level or in a ``ctdcast:``</span>
+<span class="sd">block (one paths file per repo, one block per tool); with a ``ctdcast:`` block, only that block</span>
+<span class="sd">is read::</span>
+
+<span class="sd">    ctdcast:</span>
+<span class="sd">      hex_dir: ~/Dropbox/data/cruises/msm142/CTD/raw</span>
+<span class="sd">      proc_dir: ~/Dropbox/data/cruises/msm142/CTD/ctdcast</span>
+<span class="sd">      report_dir: outputs/report/ctd</span>
+<span class="sd">      bathy_path: ../cruiseplan/data/bathymetry/GEBCO_2025.nc</span>
+
+<span class="sd">Names follow the family rule: ``*_dir`` is a folder, ``*_path`` a file.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">fields</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ctdcast.config.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigError</span><span class="p">,</span> <span class="n">load_yaml</span>
+
+
+<div class="viewcode-block" id="DataKey">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.DataKey">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DataKey</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One path a cruise's data need: its paths-file key and the config key it supplies.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    paths_key : str</span>
+<span class="sd">        The key in a paths file (``*_dir`` a folder, ``*_path`` a file).</span>
+<span class="sd">    config_key : str</span>
+<span class="sd">        The key in the cruise config's ``data:`` block, or ``output.dir``.</span>
+<span class="sd">    aliases : tuple of str</span>
+<span class="sd">        Older spellings of *config_key* still read.</span>
+<span class="sd">    output : bool</span>
+<span class="sd">        True for a folder ctdcast creates and writes into.</span>
+<span class="sd">    """</span>
+
+    <span class="n">paths_key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">config_key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">aliases</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
+
+
+
+<span class="c1">#: Every path a cruise's data need: the one table the paths file, the config loader and</span>
+<span class="c1">#: ``validate`` read.</span>
+<span class="n">DATA_KEYS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">DataKey</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"hex_dir"</span><span class="p">,</span> <span class="s2">"hex_dir"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"cnv_dir"</span><span class="p">,</span> <span class="s2">"cnv_dir"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"ladcp_dir"</span><span class="p">,</span> <span class="s2">"ladcp_dir"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"proc_dir"</span><span class="p">,</span> <span class="s2">"ctd_root"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"nc_dir"</span><span class="p">,),</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"ladcp_proc_dir"</span><span class="p">,</span> <span class="s2">"ladcp_root"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"ladcp_nc"</span><span class="p">,),</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"report_dir"</span><span class="p">,</span> <span class="s2">"output.dir"</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"bathy_path"</span><span class="p">,</span> <span class="s2">"gebco_nc"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"ship_track_path"</span><span class="p">,</span> <span class="s2">"ship_track"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"profiles_path"</span><span class="p">,</span> <span class="s2">"profiles_nc"</span><span class="p">),</span>
+    <span class="n">DataKey</span><span class="p">(</span><span class="s2">"ladcp_profiles_path"</span><span class="p">,</span> <span class="s2">"ladcp_profiles_nc"</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="c1">#: Each paths-file key, with the cruise-config key it supplies.</span>
+<span class="n">PATHS_FIELDS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">paths_key</span><span class="p">:</span> <span class="n">k</span><span class="o">.</span><span class="n">config_key</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">DATA_KEYS</span><span class="p">}</span>
+
+<span class="c1">#: Each cruise-config spelling of a data path, as ``block.key`` (old spellings included), -&gt;</span>
+<span class="c1">#: the paths-file key that replaces it.  The converter, the loader's deprecation warning and</span>
+<span class="c1">#: the migration page's test read this one table.</span>
+<span class="n">CONFIG_PATH_KEYS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">block</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'data'</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">spelled</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="n">key</span><span class="o">.</span><span class="n">paths_key</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">DATA_KEYS</span>
+    <span class="k">for</span> <span class="n">block</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="n">key</span><span class="o">.</span><span class="n">config_key</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">spelled</span> <span class="ow">in</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">key</span><span class="o">.</span><span class="n">aliases</span><span class="p">)</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="is_given">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.is_given">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_given</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return whether a config value names a path: not ``None`` and not blank.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    value : object</span>
+<span class="sd">        A value from a config or paths file.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        ``False`` for ``None``, ``""`` and whitespace, which a template leaves as "not set".</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">""</span></div>
+
+
+
+<span class="c1">#: Config keys that name a file but are not data (the cast groupings), resolved the same way.</span>
+<span class="n">CONFIG_FILE_KEYS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"groupings_yaml"</span><span class="p">,)</span>
+
+<span class="c1">#: A paths file's name ends with this; ``&lt;config stem&gt;.paths.yaml`` beside a config is read</span>
+<span class="c1">#: with it.</span>
+<span class="n">PATHS_FILE_SUFFIX</span> <span class="o">=</span> <span class="s2">".paths.yaml"</span>
+
+<span class="c1">#: The block a shared paths file keeps ctdcast's keys in.</span>
+<span class="n">BLOCK</span> <span class="o">=</span> <span class="s2">"ctdcast"</span>
+
+<span class="c1">#: Folders whose sub-folders are mount points: a path that exists only as far as one of</span>
+<span class="c1">#: these names a drive that is not mounted.</span>
+<span class="n">MOUNT_FOLDERS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"/Volumes"</span><span class="p">,</span> <span class="s2">"/media"</span><span class="p">,</span> <span class="s2">"/mnt"</span><span class="p">,</span> <span class="s2">"/run/media"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="Paths">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.Paths">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Paths</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The folders and files of one cruise's CTD and LADCP data.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    hex_dir : pathlib.Path or None</span>
+<span class="sd">        Raw SBE 911plus ``.hex`` files with their ``.xmlcon``, one per cast.</span>
+<span class="sd">    cnv_dir : pathlib.Path or None</span>
+<span class="sd">        Sea-Bird CNV files, one per cast.</span>
+<span class="sd">    ladcp_dir : pathlib.Path or None</span>
+<span class="sd">        Processed LADCP profiles (``.mat``), one per cast.</span>
+<span class="sd">    proc_dir : pathlib.Path or None</span>
+<span class="sd">        The CTD folder ctdcast writes: ``stage1/`` to ``stage3/``, products and ``profiles.nc``.</span>
+<span class="sd">    ladcp_proc_dir : pathlib.Path or None</span>
+<span class="sd">        The LADCP folder ctdcast writes, with ``ladcp_profiles.nc``.</span>
+<span class="sd">    report_dir : pathlib.Path or None</span>
+<span class="sd">        The folder the report pages are written to.</span>
+<span class="sd">    bathy_path : pathlib.Path or None</span>
+<span class="sd">        The bathymetry netCDF (GEBCO) drawn on the maps.</span>
+<span class="sd">    ship_track_path : pathlib.Path or None</span>
+<span class="sd">        The ship track netCDF drawn on the maps.</span>
+<span class="sd">    profiles_path : pathlib.Path or None</span>
+<span class="sd">        ``profiles.nc`` when it is not ``&lt;proc_dir&gt;/profiles.nc``.</span>
+<span class="sd">    ladcp_profiles_path : pathlib.Path or None</span>
+<span class="sd">        ``ladcp_profiles.nc`` when it is not ``&lt;ladcp_proc_dir&gt;/ladcp_profiles.nc``.</span>
+<span class="sd">    """</span>
+
+    <span class="n">hex_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">cnv_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ladcp_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">proc_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ladcp_proc_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">report_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">bathy_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ship_track_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">profiles_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ladcp_profiles_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="Paths.from_file">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.Paths.from_file">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_file</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Paths</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read a paths file.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        path : str or pathlib.Path</span>
+<span class="sd">            The paths file; ``~`` is expanded.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Paths</span>
+<span class="sd">            Every path absolute: a relative entry is joined to the paths file's folder.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ConfigError</span>
+<span class="sd">            The file is not YAML, is not a mapping, or has a key that is not in</span>
+<span class="sd">            :data:`PATHS_FIELDS`, or a value that is not a string.</span>
+<span class="sd">        FileNotFoundError</span>
+<span class="sd">            The file does not exist.</span>
+<span class="sd">        """</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">absolute</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Paths file not found: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">content</span> <span class="o">=</span> <span class="n">load_yaml</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">content</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">content</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">content</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">BLOCK</span> <span class="ow">in</span> <span class="n">content</span><span class="p">:</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="n">content</span><span class="p">[</span><span class="n">BLOCK</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">allowed</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">PATHS_FIELDS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: a paths file is a mapping with keys </span><span class="si">{</span><span class="n">allowed</span><span class="si">}</span><span class="s2">."</span>
+            <span class="k">raise</span> <span class="n">ConfigError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">content</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">allowed</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: unknown key(s) </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2">; a paths file takes </span><span class="si">{</span><span class="n">allowed</span><span class="si">}</span><span class="s2">."</span>
+            <span class="k">raise</span> <span class="n">ConfigError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> must be a path, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="k">raise</span> <span class="n">ConfigError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">resolve_path</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">found</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Paths.given">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.Paths.given">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">given</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the fields that are set, by paths-file key.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict of str to pathlib.Path</span>
+<span class="sd">            Only the fields that are not ``None``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">}</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="paths_file_beside">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.paths_file_beside">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">paths_file_beside</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return ``&lt;config stem&gt;.paths.yaml`` beside *config* when it exists.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    config : str or pathlib.Path</span>
+<span class="sd">        A cruise config.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pathlib.Path or None</span>
+<span class="sd">        The paths file, or ``None``.</span>
+<span class="sd">    """</span>
+    <span class="n">config</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+    <span class="n">beside</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">stem</span><span class="si">}{</span><span class="n">PATHS_FILE_SUFFIX</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">beside</span> <span class="k">if</span> <span class="n">beside</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="paths_text">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.paths_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">paths_text</span><span class="p">(</span><span class="n">entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a paths file's text: *entries* in :data:`DATA_KEYS` order, one per line.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entries : dict of str to str</span>
+<span class="sd">        Paths-file key -&gt; path as it should be written.</span>
+<span class="sd">    header : str, optional</span>
+<span class="sd">        Comment lines (each starting ``#``) put at the top.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        YAML text; an empty mapping (``{}``) when *entries* is empty.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
+
+    <span class="n">ordered</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">k</span><span class="o">.</span><span class="n">paths_key</span><span class="p">:</span> <span class="n">entries</span><span class="p">[</span><span class="n">k</span><span class="o">.</span><span class="n">paths_key</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">DATA_KEYS</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">paths_key</span> <span class="ow">in</span> <span class="n">entries</span>
+    <span class="p">}</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">ordered</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">if</span> <span class="n">ordered</span> <span class="k">else</span> <span class="s2">"</span><span class="si">{}</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">header</span><span class="si">}{</span><span class="n">body</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
+<div class="viewcode-block" id="absolute">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.absolute">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">absolute</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return *path* absolute, ``~`` expanded, without following symlinks.</span>
+
+<span class="sd">    A mounted drive reached through a symlink keeps the name it was given, so a path made</span>
+<span class="sd">    relative to it stays on the drive wherever the drive is mounted.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    path : str or pathlib.Path</span>
+<span class="sd">        The path as given.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pathlib.Path</span>
+<span class="sd">        The absolute path.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()))</span>  <span class="c1"># noqa: PTH100  # resolve() follows symlinks</span></div>
+
+
+
+<div class="viewcode-block" id="resolve_path">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.resolve_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_path</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># noqa: ANN401  # a YAML value</span>
+<span class="w">    </span><span class="sd">"""Return *value* as an absolute path: ``~`` expanded, a relative path joined to *base*.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    value : str, pathlib.Path or None</span>
+<span class="sd">        The path as written.</span>
+<span class="sd">    base : pathlib.Path</span>
+<span class="sd">        The folder a relative path is relative to.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pathlib.Path or None</span>
+<span class="sd">        ``None`` for an empty value.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">absolute</span><span class="p">(</span><span class="n">given</span> <span class="k">if</span> <span class="n">given</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span> <span class="k">else</span> <span class="n">base</span> <span class="o">/</span> <span class="n">given</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="output_folder_problem">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.output_folder_problem">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">output_folder_problem</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Say whether ctdcast may write into the output folder *folder*, and what it would create.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    folder : pathlib.Path</span>
+<span class="sd">        An absolute output folder (a CTD or LADCP root, the report folder).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (str, str)</span>
+<span class="sd">        ``("error", text)`` when *folder*, or the nearest existing folder above it, is the</span>
+<span class="sd">        filesystem root, a mount folder (:data:`MOUNT_FOLDERS`, ``/media/&lt;user&gt;``), or an</span>
+<span class="sd">        empty folder directly inside one that is not itself mounted (``/mnt/ship``): a drive</span>
+<span class="sd">        that is not mounted, where a run would otherwise write to the local disk.</span>
+<span class="sd">        Otherwise ``("ok", "")`` when it exists, or ``("create", text)`` naming the folders</span>
+<span class="sd">        a run creates (and any empty folder on the way).</span>
+<span class="sd">    """</span>
+    <span class="n">missing</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">existing</span> <span class="o">=</span> <span class="n">folder</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">existing</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">existing</span> <span class="o">!=</span> <span class="n">existing</span><span class="o">.</span><span class="n">parent</span><span class="p">:</span>
+        <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">existing</span><span class="p">)</span>
+        <span class="n">existing</span> <span class="o">=</span> <span class="n">existing</span><span class="o">.</span><span class="n">parent</span>
+    <span class="n">missing</span><span class="o">.</span><span class="n">reverse</span><span class="p">()</span>
+    <span class="n">empty</span> <span class="o">=</span> <span class="n">existing</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">existing</span><span class="o">.</span><span class="n">iterdir</span><span class="p">())</span>
+    <span class="n">why</span> <span class="o">=</span> <span class="n">_unmounted</span><span class="p">(</span><span class="n">existing</span><span class="p">,</span> <span class="n">empty</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">if</span> <span class="n">existing</span> <span class="o">==</span> <span class="n">folder</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> does not exist, and the nearest folder above it that does, "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">existing</span><span class="si">}</span><span class="s2">, is </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"error"</span><span class="p">,</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: is the drive mounted? Create the folder by hand if this is the "</span>
+            <span class="sa">f</span><span class="s2">"right place."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">missing</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"ok"</span><span class="p">,</span> <span class="s2">""</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">missing</span><span class="p">)</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">existing</span><span class="si">}</span><span class="s2"> is empty: if a drive should be mounted there, it is not)"</span>
+        <span class="k">if</span> <span class="n">empty</span>
+        <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"create"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"the first run creates </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> folder(s): </span><span class="si">{</span><span class="n">names</span><span class="si">}{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
+<div class="viewcode-block" id="require_output_folder">
+<a class="viewcode-back" href="../../api.html#ctdcast.paths.require_output_folder">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">require_output_folder</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise unless ctdcast may write into the output folder *folder*.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    folder : str or pathlib.Path</span>
+<span class="sd">        An output folder.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    FileNotFoundError</span>
+<span class="sd">        When :func:`output_folder_problem` reports an error: a drive that is not mounted.</span>
+<span class="sd">    """</span>
+    <span class="n">kind</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">output_folder_problem</span><span class="p">(</span><span class="n">absolute</span><span class="p">(</span><span class="n">folder</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"error"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="n">text</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unmounted</span><span class="p">(</span><span class="n">existing</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">empty</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return why *existing* looks like a drive that is not mounted, or ``""``."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">existing</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+    <span class="n">parent</span> <span class="o">=</span> <span class="n">existing</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">existing</span> <span class="o">==</span> <span class="n">existing</span><span class="o">.</span><span class="n">parent</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"the filesystem root"</span>
+    <span class="k">if</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">MOUNT_FOLDERS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"a mount folder"</span>
+    <span class="k">if</span> <span class="n">parent</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"/media"</span><span class="p">,</span> <span class="s2">"/run/media"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"a user's mount folder"</span>
+    <span class="k">if</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">MOUNT_FOLDERS</span> <span class="ow">and</span> <span class="n">empty</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">ismount</span><span class="p">(</span><span class="n">existing</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"an empty mount point"</span>
+    <span class="k">return</span> <span class="s2">""</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Eleanor Frajka-Williams.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
